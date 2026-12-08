@@ -1,4 +1,3 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!doctype html>
 <html lang="ko">
 <head>
@@ -459,7 +458,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ================= storage ================= */
 const KEY='lagra:v2';
 /* prototype builds: each new build starts again from creating your planet, so every change is seen from the very first step */
-const BUILD='2026-12-03a';
+const BUILD='2026-12-09b';
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY))||{};return d.build===BUILD?d:{build:BUILD}}catch(e){return {build:BUILD}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
 const data=load();
@@ -1372,7 +1371,8 @@ function updateTraveler(o,dt){
     }
     o.grp.position.addScaledVector(o.dir,o.speed*dt);
   }else if(o.netPos){
-    o.grp.position.lerp(o.netPos,Math.min(1,dt*4));
+    o.grp.position.lerp(o.netPos,Math.min(1,dt*2.5));
+    if(o.halo){const tw=.5+.5*Math.sin(clock*1.7+o.ph);o.beacon.material.opacity=.55+.35*tw;o.halo.material.opacity=.18+.16*tw;o.beacon.position.y=Math.sin(clock*.9+o.ph)*.35}
     if(o.netDir&&o.netDir.lengthSq()>1e-6){_m.lookAt(_v2.copy(o.grp.position).add(o.netDir),o.grp.position,UP);_q.setFromRotationMatrix(_m);o.grp.quaternion.slerp(_q,Math.min(1,dt*4))}
   }
   o.hull.position.y=Math.sin(clock*1.3+o.ph)*.08;
@@ -1412,15 +1412,77 @@ function sendGreet(o){
   greetBtn.disabled=true;setTimeout(()=>{greetBtn.disabled=false},2500);
 }
 greetBtn.addEventListener('click',()=>sendGreet(nearT));
+/* 지금 실제로 함께 접속한 여행자 수. 연결이 없을 때는 표시하지 않아요 (가상의 탐험가는 세지 않아요) */
 function updateCrew(){
-  const n=others.filter(o=>o.grp.visible).length;
-  crewEl.textContent='함께 항해하는 탐험가 '+n+'명';crewEl.hidden=mode!=='space';
+  if(!room){crewEl.hidden=true;return}
+  const n=room.supa?realCount:1+[...peerMap.keys()].length;
+  crewEl.textContent=n<=1?'지금은 혼자 머무는 중이에요':'현재 '+n+'명의 여행자가 함께 머무는 중';crewEl.hidden=mode!=='space';
 }
 /* real viewers who have this page open right now */
 let room=null,myPeer=null;const peerMap=new Map();
-/* explorers standing on a planet: where on the sphere they are (in the planet's own frame), which way they face, whether they sit */
+/* ===== Claude 밖에서의 실시간 연결: Supabase Realtime =====
+   Presence: 누가 지금 함께 있는지(입장, 퇴장, 인원 수, 이름과 색).
+   Broadcast: 1초에 한 번쯤 바뀌는 위치. Presence는 한 사람이 30초에 5번까지만 갱신할 수 있어서 위치는 같은 채널의 브로드캐스트로 보내요.
+   데이터베이스 테이블이나 SQL 설정은 필요 없어요. 공개 키(publishable/anon)만 넣고, 비밀 키는 절대 넣지 마세요 */
+const LAGRA_REALTIME={url:'https://vlcumnwylumhewrfqssd.supabase.co',key:'sb_publishable_6vB5xfYBMV3nATPNGdYHcg_trxEtfEp'};
+let realCount=0;
+function loadScript(src){return new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
+async function supaRoom(){
+  if(!LAGRA_REALTIME.url||!LAGRA_REALTIME.key)return null;
+  const base=LAGRA_REALTIME.url.replace(/\/(rest|realtime)\/v1\/?.*$/,'').replace(/\/+$/,'');
+  for(const v of ['2.50.0','2.49.4']){
+    if(window.supabase&&window.supabase.createClient)break;
+    try{await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@'+v+'/dist/umd/supabase.min.js')}catch(e){}
+  }
+  if(!window.supabase||!window.supabase.createClient)return null;
+  const sb=window.supabase.createClient(base,LAGRA_REALTIME.key,{auth:{persistSession:false,autoRefreshToken:false},realtime:{params:{eventsPerSecond:8}}});
+  /* 접속하는 순간 만들어지는 익명 세션: 이 탭만의 고유 번호 */
+  const id=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36)).slice(0,36);
+  const ch=sb.channel('lagra-lobby',{config:{presence:{key:id},broadcast:{self:false}}});
+  const roster=new Map(),pos=new Map(),mine={};
+  let cb=null,ready=false,lastSent=0,lastKey='',dirtyNow=false,lastTrack=0,trackedKey='';
+  const view=()=>{
+    const list=[{peer:id,sameTab:true,isMe:true,presence:mine}];
+    roster.forEach((meta,k)=>{if(k===id)return;const p=pos.get(k);list.push({peer:k,presence:Object.assign({},meta,p?p.s:{mode:'away'})})});
+    return list;
+  };
+  const fire=left=>{realCount=Math.max(1,roster.size||1);if(cb)try{cb({peers:view(),left:left||[]})}catch(e){}};
+  ch.on('presence',{event:'sync'},()=>{
+    const st=ch.presenceState(),seen=new Set(),left=[];
+    Object.keys(st).forEach(k=>{const m=(st[k]&&st[k][0])||{};seen.add(k);roster.set(k,{name:String(m.name||'').slice(0,16),color:m.color})});
+    roster.forEach((_,k)=>{if(!seen.has(k)){roster.delete(k);pos.delete(k);left.push({peer:k})}});
+    fire(left);
+  });
+  ch.on('broadcast',{event:'p'},m=>{const pl=m&&m.payload;if(!pl||typeof pl.id!=='string'||pl.id===id||!pl.s||typeof pl.s!=='object')return;
+    const k=pl.id.slice(0,40);pos.set(k,{s:pl.s,t:Date.now()});if(!roster.has(k))roster.set(k,{name:String(pl.s.name||'').slice(0,16),color:pl.s.color});fire()});
+  ch.subscribe(st=>{if(st==='SUBSCRIBED'){ready=true;dirtyNow=true;lastTrack=0}});
+  setInterval(()=>{
+    if(!ready)return;const now=Date.now();
+    /* Presence 갱신은 이름이나 색이 바뀔 때만, 7초 간격 이상으로 */
+    const who=JSON.stringify({n:mine.name||'',c:mine.color||''});
+    if(who!==trackedKey&&now-lastTrack>7000){ch.track({name:mine.name||'',color:mine.color||'',since:now}).catch(()=>{});trackedKey=who;lastTrack=now}
+    /* 위치는 1초에 한 번쯤(인사나 한 줄은 바로), 변화가 없어도 3초마다 */
+    const key=JSON.stringify(mine);
+    if(dirtyNow||(key!==lastKey&&now-lastSent>900)||now-lastSent>3000){
+      ch.send({type:'broadcast',event:'p',payload:{id,s:mine}}).catch(()=>{});lastSent=now;lastKey=key;dirtyNow=false}
+    /* 위치 신호가 10초 넘게 끊긴 사람은 우주에서는 잠시 감춰요(목록에서는 Presence가 정리해요) */
+    let changed=false;pos.forEach((v,k)=>{if(now-v.t>10000){pos.delete(k);changed=true}});if(changed)fire();
+  },150);
+  addEventListener('pagehide',()=>{try{ch.untrack();sb.removeChannel(ch)}catch(e){}});
+  return {
+    presence(patch){
+      const before=JSON.stringify({w:mine.wish,g:mine.greet});
+      Object.keys(patch||{}).forEach(k=>{if(patch[k]===null)delete mine[k];else mine[k]=patch[k]});
+      if(JSON.stringify({w:mine.wish,g:mine.greet})!==before)dirtyNow=true;
+      return Promise.resolve();
+    },
+    onPeers(f){cb=f;fire()},
+    supa:true
+  };
+}
+/* 행성에 내려온 탐험가: 행성 위 어디에 서 있는지(행성 기준 좌표), 어느 쪽을 보는지, 앉아 있는지 */
 const peerSurf=new Map();
-/* everyone's own planet is called 'me' locally, so key it by its owner to keep two different home planets apart */
+/* 각자의 내 행성은 내부 이름이 모두 'me'라서, 주인별로 구분해 서로 다른 행성이 섞이지 않게 해요 */
 function surfKey(){return surfaceOf===mePlanet?'mine:'+(myPeer||'?'):String(surfaceOf.id)}
 function surfPresence(pr){
   if(!surf||!surfaceOf)return;
@@ -1475,8 +1537,8 @@ function sendPresence(){
 }
 (async()=>{
   try{
-    if(!window.claude||typeof window.claude.use!=='function')return;
-    room=await window.claude.use('room');
+    if(window.claude&&typeof window.claude.use==='function'){try{room=await window.claude.use('room')}catch(e){room=null}}
+    if(!room)room=await supaRoom();
     if(!room)return;
     room.onPeers(ch=>{
       ch.left.forEach(pe=>{peerSurf.delete(pe.peer);const o=peerMap.get(pe.peer);if(o){removeTraveler(o);peerMap.delete(pe.peer)}});
@@ -1494,6 +1556,9 @@ function sendPresence(){
         if(!o){
           o=makeTraveler(String(pr.name||'이름 없는 탐험가').slice(0,16),validColor(pr.color));
           o.npc=false;o.peer=pe.peer;o.netPos=new V3(pr.x,pr.y,pr.z);o.grp.position.copy(o.netPos);o.lastGreet=pr.greet;o.lastWishT=pr.wish&&pr.wish.t;
+          /* 실제 여행자는 우주선 대신 은은한 반딧불 빛으로: 작은 빛과 번진 빛무리, 지나온 길의 장노출 궤적 */
+          o.hull.visible=false;o.beacon.scale.set(1.5,1.5,1);o.beacon.position.y=0;
+          o.halo=new THREE.Sprite(spriteMat(softTex,validColor(pr.color),.32));o.halo.scale.set(6,6,1);o.grp.add(o.halo);
           peerMap.set(pe.peer,o);
         }
         o.netPos.set(pr.x,pr.y,pr.z);
@@ -3282,5 +3347,3 @@ start();
 </script>
 </body>
 </html>
-
-</body></html>
