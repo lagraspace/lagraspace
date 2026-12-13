@@ -459,7 +459,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ================= storage ================= */
 const KEY='lagra:v2';
 /* prototype builds: each new build starts again from creating your planet, so every change is seen from the very first step */
-const BUILD='2026-12-13i';
+const BUILD='2026-12-13j';
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY))||{};return d.build===BUILD?d:{build:BUILD}}catch(e){return {build:BUILD}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
 const data=load();
@@ -1799,7 +1799,7 @@ const eventCard=$('#eventCard'),eName=$('#eName'),eWhere=$('#eWhere'),eBtn=$('#e
 eBtn.addEventListener('click',()=>{if(eAction)eAction()});
 function updateEventUI(st){
   let t=null,w='',b=null,a=null;
-  const big=bigNight(),title=big?big.n+'의 밤':'유성우';
+  const big=bigNight(),title=big?big.n:'유성우';
   if(mode==='space'&&!busy&&!sheetKind&&setupEl.hidden){
     if(st.active){
       const n=gathered();
