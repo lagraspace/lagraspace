@@ -71,6 +71,14 @@ button:focus-visible,input:focus-visible{outline:1px solid var(--amber);outline-
 .hud-top{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;align-items:center;
   padding:calc(env(safe-area-inset-top,0px) + 14px) 18px 0;pointer-events:none}
 .hud-top>*{pointer-events:auto}
+.hud-right{display:flex;gap:6px}
+.find-in{width:100%;box-sizing:border-box;margin:4px 0 14px}
+.find-list{list-style:none;margin:0 0 16px;padding:0}
+.find-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--hair)}
+.find-list .fn{margin:0;font-family:var(--serif);font-size:15px;color:var(--on-space)}
+.find-list .fm{margin:2px 0 0;font-family:var(--mono);font-size:11px;color:var(--on-space-soft)}
+.find-list .live{color:var(--amber)}
+.find-list button{flex:none;padding:7px 12px;font-size:12.5px}
 .mark{display:flex;align-items:baseline;gap:10px;font-family:var(--serif);font-weight:300}
 .mark-ko{font-size:22px;letter-spacing:.08em}
 .mark-en{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--on-space-soft)}
@@ -389,7 +397,7 @@ input::placeholder{color:var(--ink-soft)}
 
 <header class="hud-top">
   <div class="mark"><span class="mark-ko">라그라</span><span class="mark-en">Lagra</span></div>
-  <button id="soundBtn" class="pill" aria-pressed="false">소리 켜기</button>
+  <div class="hud-right"><button id="findBtn" class="pill">찾기</button><button id="soundBtn" class="pill" aria-pressed="false">소리 켜기</button></div>
 </header>
 
 <p id="hint" class="hint gone"></p>
@@ -459,8 +467,11 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ================= storage ================= */
 const KEY='lagra:v2';
 /* prototype builds: each new build starts again from creating your planet, so every change is seen from the very first step */
-const BUILD='2026-12-13j';
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY))||{};return d.build===BUILD?d:{build:BUILD}}catch(e){return {build:BUILD}}}
+const BUILD='2026-12-13k';
+/* a new version keeps everyone's planet; lagraspace.com/#reset starts over from the launch (for testing) */
+function load(){try{
+  if(location.hash==='#reset'){localStorage.removeItem(KEY);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return {build:BUILD}}
+  const d=JSON.parse(localStorage.getItem(KEY))||{};if(!d.me&&!d.build)return {build:BUILD};d.build=BUILD;return d}catch(e){return {build:BUILD}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
 const data=load();
 data.sent=data.sent||{};
@@ -549,7 +560,7 @@ const SAMPLES=[
   {id:'noeul',name:'노을',neb:null,pos:[-40,-30,-150],r:5.2,a:'#7a2a3a',b:'#ffb59a',ring:true,theme:'art',mood:'drift',track:'수채화 그리는 오후',probes:10,
    sats:[['🎨','수채화 노을 연작 3번','같은 창문, 같은 시간, 매일 다른 하늘.'],['🖌️','붓 씻는 물의 색','그림보다 이 물 색이 더 좋을 때가 있어요.']],
    more:[['🖼️','첫 전시 준비 중','작은 카페 벽 한쪽. 그림 다섯 점.']]},
-  {id:'bredplanet',name:'Bred 행성',neb:null,pos:[95,35,-35],r:7,a:'#2f5d2a',b:'#a8d98a',ring:true,theme:'flower',mood:'warm',track:'Grow Up Bred 테마',probes:26,
+  {id:'bredplanet',name:'Bred 행성',kw:'브레드 선셋쿤 썬셋쿤 sunset kuun 코멧독 cometdog 그로우업브레드',neb:null,pos:[95,35,-35],r:7,a:'#2f5d2a',b:'#a8d98a',ring:true,theme:'flower',mood:'warm',track:'Grow Up Bred 테마',probes:26,
    artist:{name:'Sunset Kuun',brand:'GROW UP BRED',intro:'아직 용이 되지 못한 작은 이무기 Bred와 그 형제들의 행성이에요.',toy:'bred',toyColor:'#F48FA8',
      shop:[{id:'bred-pink',kind:'bred',color:'#F48FA8',name:'블루밍 핑크 Bred',price:'48,000원'},
            {id:'bred-purple',kind:'bred',color:'#A88BEB',name:'블루밍 퍼플 Bred',price:'48,000원'},
@@ -785,7 +796,7 @@ function modelGeometry(key,M){
 }
 /* vertex-coloured toy material that keeps a soft glow at night; optional stretch-and-wave deformation behind the neck */
 function cometMat(glow,deform){
-  const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55,fog:false});
+  const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,fog:false});m.color.setScalar(.86);
   m.customProgramCacheKey=()=>'comet'+glow+(deform?'d':'');
   m.onBeforeCompile=sh=>{
     if(deform){
@@ -1426,10 +1437,23 @@ function sendGreet(o){
 }
 greetBtn.addEventListener('click',()=>sendGreet(nearT));
 /* 지금 실제로 함께 접속한 여행자 수. 연결이 없을 때는 표시하지 않아요 (가상의 탐험가는 세지 않아요) */
+function visitorsOn(p){
+  const key=p===mePlanet?'mine:'+(myPeer||'?'):String(p.id);let n=0;
+  peerSurf.forEach(ps=>{if(ps.planet===key)n++});if(surfaceOf===p&&mode==='surface')n++;return n;
+}
+/* a planet's label says how many people are on it right now */
+function refreshVisitors(){
+  planets.forEach(p=>{const n=visitorsOn(p);if(p._vis===n)return;p._vis=n;
+    if(n>0){p.label.textContent=p.def.name;const t=document.createElement('span');t.className='tag';t.textContent=n+'명 머무는 중';p.label.appendChild(t)}
+    else p.label.textContent=p.def.name});
+}
+let visAcc=0;
 function updateCrew(){
   if(!room){crewEl.hidden=true;return}
   const n=room.supa?realCount:1+[...peerMap.keys()].length;
-  crewEl.textContent=n<=1?'지금은 혼자 머무는 중이에요':'현재 '+n+'명의 여행자가 함께 머무는 중';crewEl.hidden=mode!=='space';
+  let t=n<=1?'지금은 혼자 머무는 중이에요':'현재 '+n+'명의 여행자가 함께 머무는 중';
+  if(mode==='surface'&&surfaceOf){const v=visitorsOn(surfaceOf);t+=v>1?' · 이 행성에 '+v+'명':' · 이 행성엔 나 혼자'}
+  if(crewEl.textContent!==t)crewEl.textContent=t;crewEl.hidden=false;
 }
 /* real viewers who have this page open right now */
 let room=null,myPeer=null;const peerMap=new Map();
@@ -2201,13 +2225,13 @@ function buildSurface(p){
   /* Bred planet sky: Alpha hangs in the sky like a moon, Telta drifts through the atmosphere, stretching and swaying */
   let cometFx=null;
   if(def.id==='bredplanet'&&typeof ALPHA_MODEL!=='undefined'&&typeof TELTA_MODEL!=='undefined'){
-    const moon=new THREE.Group(),am=new THREE.Mesh(modelGeometry('alpha',ALPHA_MODEL),cometMat(.5));
+    const moon=new THREE.Group(),am=new THREE.Mesh(modelGeometry('alpha',ALPHA_MODEL),cometMat(.1));
     am.position.y=-.8;am.frustumCulled=false;moon.add(am);moon.scale.setScalar(26);
     const MOON_Y=98;moon.position.set(120,MOON_Y,-175);sc.add(moon);
     const mh=new THREE.Sprite(spriteMat(glowTex,'#FFF1DC',.26));mh.material.fog=false;mh.scale.set(150,150,1);mh.position.copy(moon.position);sc.add(mh);
     moon.lookAt(0,SR,0);const baseQ=moon.quaternion.clone();
     const tu={uTime:{value:0},uStretch:{value:1},uAmp:{value:.15}};
-    const tm=new THREE.Mesh(modelGeometry('telta',TELTA_MODEL),cometMat(.35,{u:tu,neck:1.3573,len:3.74}));
+    const tm=new THREE.Mesh(modelGeometry('telta',TELTA_MODEL),cometMat(.08,{u:tu,neck:1.3573,len:3.74}));
     tm.position.y=-.8;tm.frustumCulled=false;
     const tg=new THREE.Group();tg.add(tm);tg.scale.setScalar(4);sc.add(tg);
     let ang=R()*6.283;const tp=new V3(),tn=new V3();
@@ -2676,7 +2700,7 @@ function enterSurface(p){
   surf=buildSurface(p);mode='surface';surfaceOf=p;here=p;
   cam.focus.set(0,SR+1.5,0);cam.tFocus.copy(cam.focus);
   cam.dist=cam.tDist=surfDist();cam.yaw=cam.tYaw=0;cam.pitch=cam.tPitch=.32;cam.autoAim=false;voT=0;
-  planets.forEach(q=>q.label.style.opacity=0);others.forEach(o=>o.label.style.opacity=0);myLabel.style.opacity=0;crewEl.hidden=true;lgLabel.style.opacity=0;eventCard.hidden=true;meteors.forEach(m=>{if(m.label)m.label.style.opacity=0});nebLabels.forEach(n=>n.el.style.opacity=0);
+  planets.forEach(q=>q.label.style.opacity=0);others.forEach(o=>o.label.style.opacity=0);myLabel.style.opacity=0;lgLabel.style.opacity=0;eventCard.hidden=true;meteors.forEach(m=>{if(m.label)m.label.style.opacity=0});nebLabels.forEach(n=>n.el.style.opacity=0);
   surf.tour=buildTour(surf);strollPref='auto';
   showSurfaceControls(true);
   toast(pTitle(p)+'에 내려왔어요');
@@ -2786,7 +2810,7 @@ function bgmStateText(){return soundOn?'흘러나오는 중':'위의 소리 켜�
 function openPlanetPanel(p){
   const d=p.def,isMe=p===mePlanet;
   const sats=p.sats.map((s,i)=>'<button class="sat" data-i="'+i+'"><img src="'+satURL(p,s)+'" alt=""><span>'+esc(s.caption)+'</span></button>').join('');
-  let html='<p class="ptag">'+typeOf(d.type).name+' 행성'+(isMe&&data.me&&data.me.auto?' · 임시 이름':'')+'</p><h2 class="pname">'+esc(d.name)+'</h2><p class="sub">'+whereText(p)+'</p>'+
+  let html='<p class="ptag">'+typeOf(d.type).name+' 행성'+(isMe&&data.me&&data.me.auto?' · 임시 이름':'')+'</p><h2 class="pname">'+esc(d.name)+'</h2><p class="sub">'+whereText(p)+'</p>'+(visitorsOn(p)>0?'<p class="note2" style="color:var(--amber)">지금 '+visitorsOn(p)+'명이 이 행성에 머무르고 있어요.</p>':'')+
     '<div class="bgm"><span class="n" aria-hidden="true">♪</span><div><p class="track">'+esc(d.track)+'</p><p class="bgm-state">'+bgmStateText()+'</p></div></div>'+
     (isMe?'<div class="actions"><button class="ghost" id="editBtn">행성 꾸미기</button><button class="ghost" id="replayBtn">출발 장면 다시 보기</button></div>':'')+
     '<h3 class="sec">궤도의 위성</h3><div class="sats">'+sats+'</div>'+(d.artist?'<p class="note2">위성에 걸린 것들은 이 행성에 착륙하면 상점에서 만날 수 있어요.</p>':'');
@@ -2977,6 +3001,63 @@ takeoffBtn.addEventListener('click',takeoff);
 walkBtn.addEventListener('click',()=>{if(surf){setSit(false);setStroll(!surf.direct,true)}});
 sitBtn.addEventListener('click',()=>{if(surf)setSit(!surf.sit,true)});
 recordBtn.addEventListener('click',openRecordSheet);
+/* ================= find: planets by name, and travellers who are here right now ================= */
+function openFind(q){
+  q=String(q||'');
+  openSheet('<h2 class="pname">찾기</h2><p class="sub">행성 이름이나 탐험가 이름으로 찾아 바로 갈 수 있어요.</p>'+
+    '<input id="findIn" class="find-in" maxlength="20" placeholder="행성 또는 탐험가 이름" aria-label="찾을 이름" value="'+esc(q)+'">'+
+    '<div id="findRes"></div>','find');
+  const inp=$('#findIn');inp.addEventListener('input',()=>renderFind(inp.value));renderFind(q);
+  if(innerWidth>=700)setTimeout(()=>inp.focus(),50);
+}
+function peerList(){
+  const out=[];
+  peerMap.forEach((o,peer)=>{if(!o.npc)out.push({peer,name:o.name,o})});
+  peerSurf.forEach((ps,peer)=>{if(!out.some(x=>x.peer===peer))out.push({peer,name:ps.name,o:peerMap.get(peer)})});
+  return out.map(x=>{const ps=peerSurf.get(x.peer);let where='우주를 항해하는 중',act=null,pl=null;
+    if(ps){if(ps.planet.indexOf('mine:')===0){where='자기 행성에 머무는 중';act=null}
+      else{pl=planets.find(p=>String(p.id)===ps.planet);where=pl?pTitle(pl)+'에 머무는 중':'어느 행성에 머무는 중';act=pl?'land':null}}
+    else if(x.o&&x.o.grp.visible)act='fly';
+    return {...x,where,act,pl}});
+}
+function renderFind(q){
+  const box=$('#findRes');if(!box)return;q=q.trim().toLowerCase();
+  const hit=t=>!q||String(t||'').toLowerCase().indexOf(q)>=0;
+  const ppl=peerList().filter(x=>hit(x.name)||(x.pl&&(hit(x.pl.def.name)||hit(x.pl.def.kw))));
+  const pls=planets.filter(p=>p.def&&(hit(p.def.name)||hit(p.def.kw)||(p===mePlanet&&data.me&&hit(data.me.pilot))||(p.def.artist&&(hit(p.def.artist.name)||hit(p.def.artist.brand)))||hit(typeOf(p.def.type).name)))
+    .sort((a,b)=>visitorsOn(b)-visitorsOn(a)||(a===mePlanet?-1:0));
+  let h='';
+  if(room){h+='<h3 class="sec">지금 함께 있는 탐험가</h3>';
+    h+=ppl.length?'<ul class="find-list">'+ppl.map((x,i)=>'<li><div><p class="fn">'+esc(x.name)+'</p><p class="fm live">'+esc(x.where)+'</p></div>'+
+      (x.act?'<button class="ghost" data-peer="'+i+'">'+(x.act==='land'?'같은 행성으로':'곁으로 가기')+'</button>':'')+'</li>').join('')+'</ul>'
+      :'<p class="note2">'+(q?'그 이름의 탐험가는 지금 없어요.':'지금은 다른 탐험가가 없어요.')+'</p>';}
+  h+='<h3 class="sec">행성</h3>';
+  h+=pls.length?'<ul class="find-list">'+pls.slice(0,40).map(p=>{const v=visitorsOn(p);
+    return '<li><div><p class="fn">'+esc(pTitle(p))+'</p><p class="fm'+(v?' live':'')+'">'+esc(typeOf(p.def.type).name)+' 행성'+(p.def.artist?' · '+esc(p.def.artist.name):'')+(v?' · 지금 '+v+'명':'')+'</p></div>'+
+      '<button class="ghost" data-pl="'+planets.indexOf(p)+'">가기</button></li>'}).join('')+'</ul>'
+    :'<p class="note2">그 이름의 행성을 찾지 못했어요.</p>';
+  box.innerHTML=h;
+  box.querySelectorAll('[data-pl]').forEach(b=>b.addEventListener('click',()=>goFound(planets[+b.dataset.pl],false)));
+  box.querySelectorAll('[data-peer]').forEach(b=>b.addEventListener('click',()=>{const x=ppl[+b.dataset.peer];if(!x)return;
+    if(x.act==='land'&&x.pl)goFound(x.pl,true);else if(x.act==='fly'&&x.o)goToTraveler(x.o)}));
+}
+function goFound(p,landThere){
+  closeSheet();
+  const go=()=>{if(mode!=='space')return;if(landThere)land(p);else select(p)};
+  if(mode==='surface'){if(surfaceOf===p&&landThere)return;takeoff();setTimeout(go,1300)}else go();
+}
+function goToTraveler(o){
+  closeSheet();
+  const go=()=>{
+    if(mode!=='space'||busy)return;setFlyby(null);stopMood();hideHint();
+    cruising=false;here=null;atLagrange=false;goingLG=false;travelling=true;updateCockpit();
+    const to=o.grp.position.clone().add(new V3(9,3,9)),dur=Math.min(6,Math.max(1.6,ship.grp.position.distanceTo(to)/40));
+    cam.tDist=18;cam.autoAim=true;
+    flyShip(to,dur,()=>{travelling=false;updateCockpit();toast('‘'+o.name+'’님 곁에 왔어요')});
+  };
+  if(mode==='surface'){takeoff();setTimeout(go,1300)}else go();
+}
+$('#findBtn').addEventListener('click',()=>{if(sheetKind==='find')closeSheet();else openFind('')});
 const hintEl=$('#hint');
 function hideHint(){hintEl.classList.add('gone')}
 function showHint(t,top){hintEl.textContent=t;hintEl.classList.toggle('top',!!top);hintEl.classList.remove('gone')}
@@ -3378,6 +3459,7 @@ function idleResume(dt){
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;watchPerf(dt);idleResume(dt);
+  visAcc+=dt;if(visAcc>1){visAcc=0;refreshVisitors();if(room)updateCrew()}
   if(forceBig&&demoAt&&Date.now()>demoAt+demoMs()){demoAt=Date.now();lastActive=false}
   const k=1-Math.pow(.04,dt),kf=1-Math.pow(.0015,dt);
   const cruiseCam=mode==='space'&&!here&&!ship.moving&&!introView&&!atLagrange;
