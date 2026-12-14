@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>라그라 · 고요한 우주로 항해</title>
-<meta name="description" content="당신은 하나의 행성이 되어 고요한 우주를 항해해요. 매일 밤 10시, 라그랑주 점에 유성우가 내려요.">
+<meta name="description" content="나의 행성이 있고, 탐험가가 되어 고요한 우주를 항해해요. 매일 밤 10시, 라그랑주 점에 유성우가 내려요.">
 <meta name="theme-color" content="#0E0B0A">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="라그라">
 <meta property="og:title" content="라그라 · 고요한 우주로 항해">
-<meta property="og:description" content="당신은 하나의 행성이 되어 고요한 우주를 항해해요. 매일 밤 10시, 라그랑주 점에 유성우가 내려요.">
+<meta property="og:description" content="나의 행성이 있고, 탐험가가 되어 고요한 우주를 항해해요. 매일 밤 10시, 라그랑주 점에 유성우가 내려요.">
 <meta property="og:url" content="https://lagraspace.com/">
 <meta property="og:image" content="https://lagraspace.com/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="라그라 · 고요한 우주로 항해">
-<meta name="twitter:description" content="당신은 하나의 행성이 되어 고요한 우주를 항해해요.">
+<meta name="twitter:description" content="나의 행성이 있고, 탐험가가 되어 고요한 우주를 항해해요.">
 <meta name="twitter:image" content="https://lagraspace.com/og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -481,7 +481,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ================= storage ================= */
 const KEY='lagra:v2';
 /* prototype builds: each new build starts again from creating your planet, so every change is seen from the very first step */
-const BUILD='2026-12-13m';
+const BUILD='2026-12-14a';
 /* a new version keeps everyone's planet; lagraspace.com/#reset starts over from the launch (for testing) */
 function load(){try{
   if(location.hash==='#reset'){localStorage.removeItem(KEY);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return {build:BUILD}}
