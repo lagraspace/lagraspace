@@ -494,7 +494,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ================= storage ================= */
 const KEY='lagra:v2';
 /* prototype builds: each new build starts again from creating your planet, so every change is seen from the very first step */
-const BUILD='2026-12-22d';
+const BUILD='2026-12-25o';
 /* a new version keeps everyone's planet; lagraspace.com/#reset starts over from the launch (for testing) */
 function load(){try{
   if(location.hash==='#reset'){localStorage.removeItem(KEY);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return {build:BUILD}}
@@ -1128,7 +1128,7 @@ function disposeTree(root){
 function shipMesh(accent){
   /* an original orbiter-style craft: white body, black heat-shield belly, delta wing, three bell engines and a cool plume */
   const g=new THREE.Group();
-  const white=new THREE.MeshStandardMaterial({color:0xE8E4DE,roughness:.55,metalness:.12,emissive:0x151311});
+  const white=new THREE.MeshStandardMaterial({color:0xB9B4AC,roughness:.62,metalness:.1,emissive:0x0e0c0a});
   const black=new THREE.MeshStandardMaterial({color:0x1E1B19,roughness:.8,metalness:.05,side:THREE.DoubleSide});
   const gray=new THREE.MeshStandardMaterial({color:0x8E8882,roughness:.6,metalness:.3});
   const metal=new THREE.MeshStandardMaterial({color:0x4a4642,roughness:.35,metalness:.8});
@@ -1266,7 +1266,7 @@ const skyTrails=makeStarField(1150,560,7);scene.add(skyTrails);
 
 const SUN_POS=new V3(320,140,-520);
 scene.add(new THREE.AmbientLight(0x3a2e28,0.38));
-const sunLight=new THREE.DirectionalLight(0xffd9a8,1.35);sunLight.position.copy(SUN_POS);scene.add(sunLight);
+const sunLight=new THREE.DirectionalLight(0xffd9a8,.98);sunLight.position.copy(SUN_POS);scene.add(sunLight);
 /* the sun is drawn analytically per pixel (no stretched texture), with a touch of dither so the glow never bands into spots */
 const sunCore=new THREE.Mesh(new THREE.PlaneGeometry(700,700),new THREE.ShaderMaterial({
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
@@ -1506,8 +1506,8 @@ function updateShip(dt){
     }
     emitTrail(dt,.03);bank+=(0-bank)*Math.min(1,dt*3);
     if(t0>=1){ship.moving=false;cruiseSpeed=0;const cb=ship.onArrive;ship.onArrive=null;if(cb)cb()}
-  }else if(here||atLagrange){
-    _m.lookAt(here?here.pos:LG_POS,ship.grp.position,UP);_q.setFromRotationMatrix(_m);ship.grp.quaternion.slerp(_q,Math.min(1,dt*1.5));
+  }else if(here||atLagrange||atWH){
+    _m.lookAt(here?here.pos:atWH?WH_POS:LG_POS,ship.grp.position,UP);_q.setFromRotationMatrix(_m);ship.grp.quaternion.slerp(_q,Math.min(1,dt*1.5));
     bank+=(0-bank)*Math.min(1,dt*3);
   }else{
     const target=cruising?cruiseSpeedFor():0;
@@ -1537,7 +1537,7 @@ function updateShip(dt){
   ship.flame.getWorldPosition(_tw);pushTrail(shipTrail,_tw,dt,.04,1);
   _v.copy(camera.position).sub(ship.grp.position).normalize();_v2.copy(SUN_POS).sub(ship.grp.position).normalize();
   const lit=Math.max(0,_v.dot(_v2)),need=1-Math.min(1,Math.max(0,(lit-.05)/.45));
-  shipFill.intensity+=((.22+need*.4)-shipFill.intensity)*Math.min(1,dt*1.5);
+  shipFill.intensity+=((.08+need*.16)-shipFill.intensity)*Math.min(1,dt*1.5);
   shipFill.position.copy(ship.grp.position).addScaledVector(_v,4.5);shipFill.position.y+=2;
   updateDust(dt);
 }
@@ -1831,13 +1831,13 @@ function sendPresence(){
 })();
 
 /* ================= lagrange point + wish meteor shower ================= */
-const LG_POS=new V3(0,85,-130);
+const LG_POS=new V3(0,85,-130),WH_POS=new V3(-70,190,-420);
 const LG_PSEUDO={id:'lagrange',def:{mood:'drift'}};
 /* when it rains: every night 22:00-22:20 in the viewer's own time zone; on a big meteor night 22:00-24:00.
    the demo button starts a 90-second shower right away */
 const NIGHT_START=22,NIGHT_MIN=20,BIG_MIN=120;let demoAt=0,forceBig=location.hash==='#bignight',forceBigDone=false;
 function demoMs(){return (bigNight()?150:90)*1000}
-let atLagrange=false,goingLG=false,showerWant=false,lastActive=null,starFlare=0,myWish=null;
+let atWH=false,atLagrange=false,goingLG=false,showerWant=false,lastActive=null,starFlare=0,myWish=null;
 let starPower=Math.min(60,data.starPower||0);
 const wishHalo=new THREE.Sprite(spriteMat(softTex,'#ffd8a0',.22));wishHalo.position.copy(LG_POS);scene.add(wishHalo);
 const wishStar=new THREE.Sprite(spriteMat(glowTex,'#fff1d6',1));wishStar.position.copy(LG_POS);wishStar.userData.kind='lagrange';scene.add(wishStar);
@@ -2023,7 +2023,7 @@ function goLagrange(){
   if(mode!=='space'||busy)return;
   if(atLagrange){openLagrangePanel();return}
   closeSheet();setFlyby(null);stopMood();hideHint();
-  cruising=false;here=null;travelling=true;goingLG=true;updateCockpit();
+  cruising=false;here=null;atWH=false;travelling=true;goingLG=true;updateCockpit();
   const a=Math.random()*6.283,park=LG_POS.clone().add(new V3(Math.cos(a)*46,-4+Math.random()*8,Math.sin(a)*46));
   const start=ship.grp.position.clone(),dur=Math.min(7,Math.max(2,start.distanceTo(park)/40));
   const tv=park.clone().sub(start);cam.tYaw=Math.atan2(-tv.x,-tv.z);cam.tDist=18;cam.autoAim=true;cam.tPitch=.2;
@@ -2839,7 +2839,7 @@ function clampDist(d){
 function travelTo(p,cb){
   if(mode!=='space'||busy)return;
   closeSheet();setFlyby(null);stopMood();hideHint();
-  cruising=false;here=null;atLagrange=false;goingLG=false;travelling=true;updateCockpit();
+  cruising=false;here=null;atLagrange=false;goingLG=false;atWH=false;travelling=true;updateCockpit();
   const start=ship.grp.position.clone(),dir=start.clone().sub(p.pos);
   if(dir.lengthSq()<1e-6)dir.set(0,0,1);
   dir.normalize();
@@ -2864,7 +2864,8 @@ function select(p){
 function startCruise(){
   if(mode!=='space'||busy)return;
   closeSheet();
-  if(atLagrange){
+  if(atWH){shipDir.copy(ship.grp.position).sub(WH_POS).normalize();atWH=false;stopMood();}
+  else if(atLagrange){
     shipDir.copy(ship.grp.position).sub(LG_POS).normalize();atLagrange=false;stopMood();
   }else if(here){
     recent.push(here.id);while(recent.length>4)recent.shift();
@@ -2898,7 +2899,7 @@ function setFlyby(p){
 }
 function hideDiscover(){setFlyby(null)}
 function updateFlyby(){
-  if(mode!=='space'||here||atLagrange||ship.moving||busy){if(flyby)setFlyby(null);return}
+  if(mode!=='space'||here||atLagrange||atWH||ship.moving||busy){if(flyby)setFlyby(null);return}
   const pos=ship.grp.position;
   if(flyby&&flyby.pos.distanceTo(pos)/flyby.r>12)setFlyby(null);
   if(!flyby){
@@ -3006,7 +3007,7 @@ function onTap(cx,cy){
   }
   const objs=[sunCore];
   others.forEach(o=>{if(o.grp.visible)objs.push(o.beacon)});
-  objs.push(coreMesh,wishStar);meteors.forEach(m=>{if(m.wish)objs.push(m.head)});
+  objs.push(coreMesh,wishStar);if(xmas)xmas.hits.forEach(h=>objs.push(h));meteors.forEach(m=>{if(m.wish)objs.push(m.head)});
   planets.forEach(p=>{
     if(p.reveal>.5){objs.push(p.mesh);p.sats.forEach(s=>{if(s.sp.visible)objs.push(s.sp)})}
     else objs.push(p.glow);
@@ -3015,6 +3016,7 @@ function onTap(cx,cy){
   for(const h of hits){
     const u=h.object.userData;
     if(u.kind==='lagrange'){openLagrangePanel();return}
+    if(u.kind==='wormhole'){openWormholePanel();return}
     if(u.meteor){cheer(u.meteor);return}
     if(u.traveler){sendGreet(u.traveler);return}
     if(u.sat){if(u.sat.p===here&&!travelling){openPlanetPanel(u.sat.p);highlightSat(u.sat.i)}else select(u.sat.p);return}
@@ -3281,7 +3283,7 @@ function goToTraveler(o){
   closeSheet();
   const go=()=>{
     if(mode!=='space'||busy)return;setFlyby(null);stopMood();hideHint();
-    cruising=false;here=null;atLagrange=false;goingLG=false;travelling=true;updateCockpit();
+    cruising=false;here=null;atLagrange=false;goingLG=false;atWH=false;travelling=true;updateCockpit();
     const to=o.grp.position.clone().add(new V3(9,3,9)),dur=Math.min(6,Math.max(1.6,ship.grp.position.distanceTo(to)/40));
     cam.tDist=18;cam.autoAim=true;
     flyShip(to,dur,()=>{travelling=false;updateCockpit();toast('‘'+o.name+'’님 곁에 왔어요')});
@@ -3578,6 +3580,26 @@ const CRUISE_SONGS=[
   {id:'c9',title:'유성우 전야',root:2,scale:'aeolian',bpm:76,prog:[0,5,2,6,0,5,3,4],cb:1,pad:.8,keys:'arp',lead:'strings',bass:1,strings:.7,horn:1},
   {id:'c10',title:'이무기의 꿈',root:7,scale:'dorian',bpm:62,prog:[0,6,0,3],cb:2,pad:1,keys:'bell',lead:'flute',bass:1,wind:.6,penta:1}
 ];
+/* Year's end and the new year (Dec 20 - Jan 1, KST, or #xmas). The orchestra carries the space: strings, horns,
+   harp, glockenspiel, flute. A light band (soft drums, electric bass, guitar chops, organ, horn hits, little synth
+   quips at the end of phrases) is the seasoning: a wink of 70s road-trip fun over something quiet and grand.
+   band = how much band (0..1); wit = which voices make the little answering licks; mod lifts the last chorus. */
+const XMAS_SONGS=[
+  {id:'ny1',title:'마지막 궤도의 밤',root:2,scale:'lydian',bpm:84,groove:'motown',band:.55,prog:[0,1,5,3],cb:2,pad:1,keys:'arp',lead:'flute',bass:1,bassG:.8,gtr:.7,organ:.4,brass:.5,strings:.8,horn:1,wit:['synth','gtr'],mod:2},
+  {id:'ny2',title:'카운트다운 성운',root:9,scale:'aeolian',bpm:100,groove:'disco',band:.6,prog:[0,5,2,6],cb:1,pad:1,keys:'arp',lead:'strings',bass:1,bassG:.9,gtr:.8,organ:.3,brass:.8,strings:.9,horn:1,wit:['synth','brass'],mod:1},
+  {id:'ny3',title:'라그랑주의 첫 일출',root:5,scale:'major',bpm:78,groove:'rock',band:.4,prog:[0,4,5,3],cb:2,pad:1.1,keys:'piano',lead:'horn',bass:1,bassG:.7,gtr:.6,organ:.6,brass:.4,strings:1,horn:1,wit:['organ','gtr'],mod:2},
+  {id:'ny4',title:'은하 송년회',root:7,scale:'mixo',bpm:96,groove:'funk',band:.6,prog:[0,6,3,0],cb:1,pad:.9,keys:'bell',lead:'flute',bass:1,bassG:1,gtr:.9,organ:.5,brass:.9,strings:.7,horn:1,seventh:1,wit:['brass','synth','gtr']},
+  {id:'ny5',title:'불꽃 유성우',root:0,scale:'lydian',bpm:92,groove:'disco',band:.5,prog:[0,1,0,1,5,4,3,1],cb:1,pad:1,keys:'arp',lead:'bell',bass:1,bassG:.8,gtr:.7,organ:.3,brass:.6,strings:.9,horn:1,wit:['synth']},
+  {id:'ny6',title:'한 해의 항해일지',root:3,scale:'major',bpm:80,groove:'motown',band:.45,prog:[0,5,1,4],cb:1,pad:1,keys:'piano',lead:'strings',bass:1,bassG:.8,gtr:.7,organ:.6,brass:.5,strings:.9,horn:1,wit:['organ','gtr'],mod:1},
+  {id:'ny7',title:'자정의 탐사선',root:11,scale:'dorian',bpm:88,groove:'funk',band:.5,prog:[0,3,0,6],cb:2,pad:1.1,keys:'bell',lead:'flute',bass:1,bassG:.9,gtr:.8,organ:.4,brass:.6,strings:.7,horn:1,wit:['synth','gtr']},
+  {id:'ny8',title:'새해 소원 탐사',root:4,scale:'major',bpm:104,groove:'shuffle',band:.55,prog:[0,3,0,4,5,3,1,4],cb:1,pad:.9,keys:'pluck',lead:'bell',bass:1,bassG:.8,gtr:.7,organ:.5,brass:.7,strings:.7,horn:1,jingle:.3,wit:['brass','organ']},
+  {id:'ny9',title:'첫 궤도의 아침',root:10,scale:'major',bpm:76,groove:'rock',band:.35,prog:[0,4,5,3,0,4,3,4],cb:1,pad:1.1,keys:'arp',lead:'horn',bass:1,bassG:.7,gtr:.6,organ:.5,brass:.4,strings:1,horn:1,wit:['gtr','synth'],mod:2},
+  {id:'ny10',title:'석별의 정',root:5,scale:'major',bpm:80,groove:'rock',band:.45,keys:'arp',lead:'horn',lead2:'strings',bass:1,bassG:.7,gtr:.6,organ:.6,brass:.5,strings:1,horn:1,pad:1.1,wit:['gtr','organ'],mod:2,
+   tune:'r:3 -5:1|0:1.5 0:.5 0:1 4:1|2:1.5 0:.5 2:1 4:1|0:1.5 0:.5 4:1 7:1|9:3 9:1|7:1.5 4:.5 4:1 0:1|2:1.5 0:.5 2:1 4:.5 2:.5|0:1.5 -3:.5 -3:1 -5:1|0:4',
+   chords:'404030430'}
+];
+const MUS_XMAS=(()=>{if(location.hash==='#xmas')return true;const d=new Date(Date.now()+9*3600e3),m=d.getUTCMonth(),day=d.getUTCDate();return (m===11&&day>=20)||(m===0&&day<=1)})();
+if(MUS_XMAS)CRUISE_SONGS.splice(0,CRUISE_SONGS.length,...XMAS_SONGS);
 const PLANET_STYLE={
   dawn:{scale:'major',bpm:62,prog:[0,4,5,3],cb:2,pad:1,keys:'piano',lead:'bell',bass:.9,wind:.4},
   drift:{scale:'lydian',bpm:56,prog:[0,1,5,1],cb:2,pad:1.1,keys:'bell',lead:'flute',bass:.8,wind:.8},
@@ -3599,22 +3621,40 @@ function composeSong(S){
   const chordAt=bar=>{const p=S.prog,ci=Math.floor(bar/(S.cb||1))%p.length;return p[ci]};
   const chordNotes=(d,base,count)=>{const out=[];for(let k=0;k<count;k++)out.push(base+deg(d+2*k));return out};
   const RHY=[[[0,1.5],[1.5,.5],[2,2]],[[0,1],[1,1],[2,2]],[[0,3],[3,1]],[[.5,1],[1.5,.5],[2,2]],[[0,2],[2,1],[3,1]],[[0,1],[1,.5],[1.5,.5],[2,2]],[[1,1],[2,1],[3,1]],[[0,4]]];
+  /* syncopated, danceable rhythms for the band songs */
+  const RHP=[[[0,.5],[.5,.5],[1,1],[2.5,.5],[3,1]],[[0,.75],[.75,.75],[1.5,.5],[2,1],[3.5,.5]],[[.5,.5],[1,.5],[1.5,1],[3,.5],[3.5,.5]],[[0,1],[1.5,.5],[2,.5],[2.5,1.5]],[[0,.5],[.5,.5],[1,.5],[1.5,.5],[2,2]],[[0,1.5],[1.5,1.5],[3,1]],[[.5,1],[1.5,.5],[2,.5],[2.5,.5],[3,1]]];
+  const RH=S.groove&&(S.band||1)>.5?RHP:RHY;
   const mkPhrase=()=>{
     const bars=[];let pos=n+R()*3|0;                  /* scale index, around the tonic an octave up */
-    const motif=[RHY[R()*7|0],RHY[R()*7|0]];
+    const motif=[RH[R()*7|0],RH[R()*7|0]];
     for(let b=0;b<4;b++){
-      const rh=b===3?(R()<.5?[[0,3]]:[[0,2],[2,2]]):(b===2?RHY[R()*7|0]:motif[b%2]);
+      const rh=b===3?(S.groove&&(S.band||1)>.5?(R()<.5?[[0,1],[1,.5],[1.5,2.5]]:[[0,.5],[.5,.5],[1,3]]):(R()<.5?[[0,3]]:[[0,2],[2,2]])):(b===2?RH[R()*7|0]:motif[b%2]);
       const notes=rh.map(([o,d])=>{const step=[-2,-1,-1,1,1,2,0,3][R()*8|0];pos=Math.max(n-2,Math.min(2*n+3,pos+step));return [o,d,pos]});
       if(S.penta)notes.forEach(x=>{const k=((x[2]%n)+n)%n;if(k===3||k===6)x[2]+=1});
       bars.push(notes);
     }
     return bars;
   };
+  const melBase=60+S.root+(S.root>6?-12:0),bpb=S.bpb||4;
+  if(S.tune){
+    /* a carol: two intro bars, the tune two to four times (every other time on another voice), two closing bars */
+    const tb=S.tune.split('|').map(bar=>bar.trim().split(/\s+/).reduce((acc,tk)=>{const [n,d]=tk.split(':'),dur=+d;if(n!=='r')acc.notes.push([acc.o,dur,+n]);acc.o+=dur;return acc},{o:0,notes:[]}).notes);
+    const ch=S.chords.split('').map(Number),seq=[],bars=[];
+    const push=(sec,i,len,c,row,tr)=>{bars.push({sec,i,len,row,tr:tr||0});seq.push(c)};
+    const nIn=S.groove?4:2;for(let i=0;i<nIn;i++)push('intro',i,nIn,0,null);
+    const passes=Math.max(2,Math.min(S.groove?8:6,Math.round(150/(tb.length*bpb*60/S.bpm))));   /* long enough to stay with for a while */
+    for(let pass=0;pass<passes;pass++){
+      const last=pass===passes-1;
+      if(S.groove&&last&&passes>2)for(let i=0;i<2;i++)push('brk',i,2,ch[ch.length-1],null);   /* a two-bar breakdown before the last chorus */
+      tb.forEach((row,i)=>push(pass%2||last?'B':'A',i,tb.length,ch[i%ch.length],row,last?(S.mod||0):0));
+    }
+    const nOut=S.groove?4:2;for(let i=0;i<nOut;i++)push('outro',i,nOut,0,null,S.mod||0);
+    return {S,sc,deg,lowRoot,chordAt:b=>seq[Math.min(b,seq.length-1)],chordNotes,A:null,B:null,bars,melBase,bpb,carol:true,beat:60/S.bpm,seed:musHash(S.id)};
+  }
   const A=mkPhrase(),B=mkPhrase();B.forEach(b=>b.forEach(x=>x[2]+=2));
-  const plan=[['intro',4],['A',8],['B',8],['A',8],['B',8],['A',8],['outro',4]];
-  const bars=[];plan.forEach(([sec,len])=>{for(let i=0;i<len;i++)bars.push({sec,i,len})});
-  const melBase=60+S.root+(S.root>6?-12:0);
-  return {S,sc,deg,lowRoot,chordAt,chordNotes,A,B,bars,melBase,beat:60/S.bpm,seed:musHash(S.id)};
+  const plan=S.groove?[['intro',4],['A',8],['B',8],['A',8],['B',8],['brk',4],['B',8],['B',8,S.mod||0],['outro',4,S.mod||0]]:[['intro',4],['A',8],['B',8],['A',8],['B',8],['A',8],['outro',4]];
+  const bars=[];plan.forEach(([sec,len,tr])=>{for(let i=0;i<len;i++)bars.push({sec,i,len,tr:tr||0})});
+  return {S,sc,deg,lowRoot,chordAt,chordNotes,A,B,bars,melBase,bpb,beat:60/S.bpm,seed:musHash(S.id)};
 }
 function makeRadio(ctx,dest){
   /* shared reverb: a soft, long room made from decaying noise */
@@ -3642,10 +3682,15 @@ function makeRadio(ctx,dest){
     flute(bus,fr,t,dur,vel){const g=ctx.createGain();g.connect(bus);const a=.12,rel=.5;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vel*.07,t+a);g.gain.setValueAtTime(vel*.06,t+Math.max(a,dur-.05));g.gain.linearRampToValueAtTime(0,t+dur+rel);
       const lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=4.8;lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(9,t+Math.min(dur,1));lfo.connect(lg);lfo.start(t);lfo.stop(t+dur+rel+.1);
       const o=osc('sine',fr,t,t+dur+rel+.1,g),o2=ctx.createGain();o2.gain.value=.12;o2.connect(g);const tri=osc('triangle',fr*2,t,t+dur+rel+.1,o2);lg.connect(o.detune);lg.connect(tri.detune)},
-    lead(bus,kind,fr,t,dur,vel){if(kind==='flute')V.flute(bus,fr,t,dur,vel);else if(kind==='strings')V.strings(bus,[fr],t,Math.max(.6,dur),vel*1.6);else V[kind](bus,fr,t,vel)},
+    lead(bus,kind,fr,t,dur,vel){if(kind==='synth'||kind==='gtrlead'||kind==='horn')V[kind](bus,fr,t,dur,vel);else if(kind==='flute')V.flute(bus,fr,t,dur,vel);else if(kind==='strings')V.strings(bus,[fr],t,Math.max(.6,dur),vel*1.6);else V[kind](bus,fr,t,vel)},
     bass(bus,fr,t,dur,lv){const g=ctx.createGain(),f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=320;f.connect(g);g.connect(bus);env(g,t,.06,.16*lv,Math.max(.05,dur-.3),1.2);osc('sine',fr,t,t+dur+1.4,f);osc('triangle',fr*2,t,t+dur+1.4,f).detune.value=3}
   };
   V.arpNote=V.pluck;
+  const wnoise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);{const d=wnoise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  V.jingle=(bus,t,vel)=>{for(let k=0;k<3;k++){const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),tt=t+k*.011;
+    src.buffer=wnoise;f.type='bandpass';f.frequency.value=6200+k*1700;f.Q.value=3.5;src.connect(f);f.connect(g);g.connect(bus);
+    g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(vel*.25,tt+.003);g.gain.exponentialRampToValueAtTime(.0001,tt+.16);src.start(tt,Math.random()*1.7);src.stop(tt+.2)}
+    const g2=ctx.createGain();g2.connect(bus);env(g2,t,.002,vel*.012,0,.35);osc('sine',4186*(1+Math.random()*.06),t,t+.4,g2)};
   /* ---- real instruments: VSCO 2 CE (CC0) and Ivy Audio's upright piano, packed in one file ---- */
   let bank=null,hornOn=false;
   const ftom=f=>69+12*Math.log2(f/440);
@@ -3669,6 +3714,46 @@ function makeRadio(ctx,dest){
     seg(t,0,blen-tail,0,xf);let when=t+(blen-tail)/rate-xf;
     while(when<stopAt){seg(when,lf,body,xf,xf);when+=body/rate-xf}
   }
+  /* ---- the band: synthesized drums, electric bass, guitar, organ, horn section, retro leads ---- */
+  const shaper=k=>{const w=ctx.createWaveShaper(),c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(x*k)/Math.tanh(k)}w.curve=c;return w};
+  const nz=(bus,t,dur,type,freq,q,peak,att)=>{const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=wnoise;f.type=type;f.frequency.value=freq;f.Q.value=q;src.connect(f);f.connect(g);g.connect(bus);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+(att||.002));g.gain.exponentialRampToValueAtTime(.0001,t+dur);src.start(t,Math.random()*1.5);src.stop(t+dur+.05);return g};
+  const D={
+    kick(bus,t,v){const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(44,t+.12);o.connect(g);g.connect(bus);
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.5*v,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+.36);o.start(t);o.stop(t+.45);nz(bus,t,.02,'highpass',2500,.7,.25*v)},
+    snare(bus,t,v){nz(bus,t,.19,'bandpass',1900,.6,.6*v);nz(bus,t,.14,'highpass',5000,.5,.45*v);
+      const o=ctx.createOscillator(),g=ctx.createGain();o.type='triangle';o.frequency.setValueAtTime(210,t);o.frequency.exponentialRampToValueAtTime(150,t+.08);o.connect(g);g.connect(bus);g.gain.setValueAtTime(.4*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.11);o.start(t);o.stop(t+.13)},
+    clap(bus,t,v){for(let k=0;k<3;k++)nz(bus,t+k*.011,.03,'bandpass',1300,1.2,.5*v);nz(bus,t+.033,.2,'bandpass',1200,1,.4*v)},
+    hat(bus,t,v,open){nz(bus,t,open?.3:.05,'highpass',open?6000:7000,.7,(open?.4:.5)*v)},
+    tamb(bus,t,v){nz(bus,t,.11,'bandpass',8800,2,.6*v);nz(bus,t+.012,.07,'bandpass',11000,2.5,.35*v)},
+    crash(bus,t,v){nz(bus,t,1.8,'highpass',4200,.4,.4*v,.004);nz(bus,t,.9,'bandpass',7600,.8,.2*v)},
+    tom(bus,t,v,f){const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(f*1.6,t);o.frequency.exponentialRampToValueAtTime(f,t+.09);o.connect(g);g.connect(bus);g.gain.setValueAtTime(.6*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.3);o.start(t);o.stop(t+.32)}
+  };
+  V.D=D;
+  V.bassG=(bus,fr,t,dur,v)=>{const g=ctx.createGain(),f=ctx.createBiquadFilter();f.type='lowpass';f.Q.value=2;f.frequency.setValueAtTime(1400,t);f.frequency.exponentialRampToValueAtTime(380,t+.18);f.connect(g);g.connect(bus);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.036*v,t+.006);g.gain.setValueAtTime(.028*v,t+Math.max(.03,dur-.04));g.gain.linearRampToValueAtTime(0,t+dur+.05);
+    osc('sawtooth',fr,t,t+dur+.1,f);osc('sine',fr,t,t+dur+.1,f);osc('square',fr,t,t+dur+.1,f).detune.value=2};
+  V.gtr=(bus,fs,t,dur,v,mute)=>{const g=ctx.createGain(),f=ctx.createBiquadFilter(),pre=ctx.createGain(),sh=shaper(mute?2:4);f.type='bandpass';f.frequency.value=mute?1500:1900;f.Q.value=mute?1.4:.55;
+    pre.gain.value=.7;pre.connect(sh);sh.connect(f);f.connect(g);g.connect(bus);const L=mute?.07:dur;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.15*v,t+.004);g.gain.setValueAtTime(.12*v,t+Math.max(.01,L-.03));g.gain.exponentialRampToValueAtTime(.0001,t+L+.12);
+    fs.forEach((fr,i)=>{const st=t+i*.007;osc('sawtooth',fr,st,t+L+.2,pre,i*3-4);osc('square',fr*1.002,st,t+L+.2,pre)})};
+  V.organ=(bus,fs,t,dur,v)=>{const g=ctx.createGain(),am=ctx.createGain(),l=ctx.createOscillator(),lg=ctx.createGain();am.gain.value=.8;l.frequency.value=5.9;lg.gain.value=.2;l.connect(lg);lg.connect(am.gain);l.start(t);l.stop(t+dur+.4);
+    am.connect(g);g.connect(bus);env(g,t,.015,.05*v,Math.max(.05,dur-.05),.18);
+    fs.forEach(fr=>[[1,1],[2,.7],[3,.45],[4,.3],[6,.18],[8,.1]].forEach(([m,a])=>{const pg=ctx.createGain();pg.gain.value=a;pg.connect(am);osc('sine',fr*m,t,t+dur+.4,pg)}))};
+  V.brass=(bus,fs,t,dur,v)=>{const g=ctx.createGain(),f=ctx.createBiquadFilter();f.type='lowpass';f.Q.value=1.2;f.frequency.setValueAtTime(500,t);f.frequency.linearRampToValueAtTime(3400,t+.05);f.frequency.exponentialRampToValueAtTime(1500,t+Math.max(.12,dur));
+    f.connect(g);g.connect(bus);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.055*v,t+.025);g.gain.setValueAtTime(.045*v,t+Math.max(.04,dur-.04));g.gain.exponentialRampToValueAtTime(.0001,t+dur+.18);
+    fs.forEach(fr=>{osc('sawtooth',fr,t,t+dur+.25,f,-6);osc('sawtooth',fr,t,t+dur+.25,f,6)});
+    if(bank)fs.slice(0,2).forEach(fr=>smp(bus,'hn',ftom(fr),t,dur,.035*v,.02,.2,true))};
+  V.synth=(bus,fr,t,dur,v)=>{const g=ctx.createGain(),f=ctx.createBiquadFilter(),l=ctx.createOscillator(),lg=ctx.createGain();f.type='lowpass';f.Q.value=3;f.frequency.setValueAtTime(800,t);f.frequency.linearRampToValueAtTime(3200,t+.04);f.frequency.exponentialRampToValueAtTime(1900,t+.4);
+    f.connect(g);g.connect(bus);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.065*v,t+.01);g.gain.setValueAtTime(.055*v,t+Math.max(.02,dur-.03));g.gain.linearRampToValueAtTime(0,t+dur+.12);
+    l.frequency.value=5.6;lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(dur>.5?14:0,t+Math.min(dur,.45));l.connect(lg);l.start(t);l.stop(t+dur+.2);
+    const a=osc('square',fr,t,t+dur+.2,f,-4),b=osc('sawtooth',fr,t,t+dur+.2,f,5),c=osc('sawtooth',fr/2,t,t+dur+.2,f);[a,b,c].forEach(o=>lg.connect(o.detune))};
+  V.gtrlead=(bus,fr,t,dur,v)=>{const g=ctx.createGain(),f=ctx.createBiquadFilter(),pre=ctx.createGain(),sh=shaper(7),l=ctx.createOscillator(),lg=ctx.createGain();
+    pre.gain.value=.9;pre.connect(sh);sh.connect(f);f.type='lowpass';f.frequency.value=2900;f.Q.value=1.5;f.connect(g);g.connect(bus);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.06*v,t+.008);g.gain.setValueAtTime(.05*v,t+Math.max(.02,dur-.03));g.gain.linearRampToValueAtTime(0,t+dur+.15);
+    l.frequency.value=5.2;lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(dur>.45?22:0,t+Math.min(dur,.4));l.connect(lg);l.start(t);l.stop(t+dur+.25);
+    const a=osc('sawtooth',fr,t,t+dur+.25,pre),b=osc('sawtooth',fr*2,t,t+dur+.25,pre,3);a.frequency.setValueAtTime(fr*.94,t);a.frequency.exponentialRampToValueAtTime(fr,t+.05);[a,b].forEach(o=>lg.connect(o.detune))};
+  V.horn=(bus,fr,t,dur,v)=>{if(!bank)return V.flute(bus,fr,t,dur,v);smp(bus,'hn',ftom(fr),t,Math.max(.4,dur),.13*v,.09,.7,true)};
   const SYN=Object.assign({},V);
   V.pad=(bus,fs,t,dur,lv)=>{if(!bank)return SYN.pad(bus,fs,t,dur,lv);fs.forEach((f,i)=>{const m=ftom(f);smp(bus,m<55?'vc':'vln',m,t,dur,.075*lv,1.6,2.6,true)});
     if(hornOn&&lv>.5){const m=ftom(fs[0]);smp(bus,'hn',m<43?m+12:m,t+.4,dur,.05*lv,2.2,2.6,true)}};
@@ -3683,35 +3768,97 @@ function makeRadio(ctx,dest){
   function setBank(b){bank=b}
   let cur=null,timer=null;
   /* schedule every event of a song from bar index `from` up to audio time `until` */
+  /* the band, one bar at a time. Grids are 16ths (12 triplet steps for shuffle and waltz). */
+  const GROOVE={
+    disco:{n:16,k:'x...x...x...x...',s:'....x.......x...',c:'....x.......x...',h:'x.x.x.x.x.x.x.x.',o:'..x...x...x...x.',t:'',bass:'oct',gtr:'scratch'},
+    motown:{n:16,k:'x.....x.x.......',s:'....x.......x...',c:'',h:'x.x.x.x.x.x.x.x.',o:'',t:'x...x...x...x...',bass:'motown',gtr:'two4'},
+    rock:{n:16,k:'x.......x.x.....',s:'....x.......x...',c:'',h:'x.x.x.x.x.x.x.x.',o:'',t:'',bass:'eighth',gtr:'power'},
+    funk:{n:16,k:'x.....x...x..x..',s:'....x.......x...',g:'.......x.x.....x',c:'....x.......x...',h:'xxxxxxxxxxxxxxxx',o:'',t:'',bass:'funk',gtr:'funk'},
+    shuffle:{n:12,k:'x.....x.....',s:'...x.....x..',c:'...x.....x..',h:'x.xx.xx.xx.x',o:'',t:'',bass:'boogie',gtr:'two4'},
+    waltz:{n:12,k:'x...........',s:'....x...x...',c:'....x...x...',h:'x.x.x.x.x.x.',o:'',t:'x.x.x.x.x.x.',bass:'waltz',gtr:'waltz'}
+  };
+  const BASS={
+    oct:[[0,'r',.4],[.5,'o',.3],[1,'r',.4],[1.5,'o',.3],[2,'r',.4],[2.5,'o',.3],[3,'r',.4],[3.5,'o',.3]],
+    motown:[[0,'r',.7],[1.5,'r',.35],[2,'f',.7],[3,'o',.35],[3.5,'f',.35]],
+    eighth:[[0,'r',.42],[.5,'r',.42],[1,'r',.42],[1.5,'r',.42],[2,'r',.42],[2.5,'r',.42],[3,'f',.42],[3.5,'f',.42]],
+    funk:[[0,'r',.4],[.75,'r',.2],[1.5,'o',.2],[2,'r',.35],[2.75,'f',.2],[3.25,'o',.2],[3.5,'s',.3]],
+    boogie:[[0,'r',.5],[.667,'3',.3],[1,'f',.5],[1.667,'6',.3],[2,'o',.5],[2.667,'6',.3],[3,'f',.5],[3.667,'3',.3]],
+    waltz:[[0,'r',.8],[1,'f',.4],[2,'o',.4]]
+  };
+  function band(P,C,info,t,bl,d,R,mt){
+    const S=C.S,G=GROOVE[S.groove],db=P.dbus,pb=P.bus,st=bl/G.n,sec=info.sec,i=info.i,len=info.len,B=S.band==null?1:S.band;
+    const big=sec==='B',brk=sec==='brk',isA=sec==='A';
+    const hitBar=sec==='outro'&&i===len-2,tail=sec==='outro'&&i===len-1;
+    const nextSec=(C.bars[P.bar+1]||{}).sec,fill=i===len-1&&nextSec==='B'&&sec!=='B';
+    const hit=(pat,k)=>pat&&pat[k]==='x',sw=k=>S.groove==='shuffle'||S.groove==='waltz'?0:(k%2?st*.12:0);
+    /* the orchestra alone opens, breathes in the breakdown and rings out at the end */
+    if(sec==='intro'||brk||tail){if(sec==='intro'&&i===len-1)for(let k=G.n/2;k<G.n;k+=G.n/8)D.hat(db,t+k*st,.35*B);return}
+    const ch=C.chordNotes(d,C.lowRoot+24,3),top=ch.concat([ch[0]+12]),lr=C.lowRoot,r=lr+C.deg(d);
+    if(hitBar){D.kick(db,t,.8*B);D.crash(db,t,.9*B);V.bassG(pb,mt(r),t,bl*.9,(S.bassG||1)*B);if(S.brass)V.brass(pb,top.map(x=>mt(x+12)),t,C.beat*2,S.brass*B);return}
+    /* soft kit: no backbeat snare in the verses, a gentle one in the chorus */
+    for(let k=0;k<G.n;k++){const tk=t+k*st+sw(k)+R()*.004;
+      if(fill&&k>=G.n-(G.n===16?4:3)){D.snare(db,tk,(.3+.3*(k-(G.n-4))/4)*B);continue}
+      if(hit(G.k,k))D.kick(db,tk,(k===0?.85:.65)*B);
+      if(big&&hit(G.s,k))D.snare(db,tk,.6*B);
+      if(hit(G.c,k)||(!big&&hit(G.s,k)))D.clap(db,tk,(big?.35:.3)*B);
+      if(hit(G.h,k))D.hat(db,tk,(k%(G.n/4)===0?.6:.38)*B);
+      if(big&&hit(G.o,k))D.hat(db,tk,.45*B,true);
+      if(hit(G.t,k))D.tamb(db,tk,(big?.6:.4)*B)}
+    if(i===0&&big)D.crash(db,t,.6*B);
+    /* electric bass, doubling the orchestral bass with a little bounce */
+    const N={r,o:r+12,f:lr+C.deg(d+4),'3':lr+C.deg(d+2),'6':lr+C.deg(d+5),s:lr+C.deg(d+6)};
+    BASS[G.bass].forEach(([o,w,l])=>{if(o<C.bpb-.01)V.bassG(pb,mt(N[w]),t+o*C.beat+sw(Math.round(o*4)),l*C.beat,(S.bassG||1)*B*(o===0?1:.8))});
+    /* guitar chops on the offbeats, organ glow underneath */
+    if(S.gtr){const gv=S.gtr*B*(big?1:.7);
+      if(G.gtr==='funk')[[.75,.08],[2.5,.1],[3.25,.08]].forEach(([o,l])=>V.gtr(pb,top.map(mt),t+o*C.beat,l,gv,false));
+      else if(G.gtr==='scratch')[.5,1.5,2.5,3.5].forEach(o=>V.gtr(pb,top.map(mt),t+o*C.beat,.09,gv*.8,false));
+      else if(G.gtr==='power'){if(big&&i%2===0)V.gtr(pb,[r+12,r+19,r+24].map(mt),t,bl*.9,gv*.8,false)}
+      else [1,3].filter(o=>o<C.bpb-.01).forEach(o=>V.gtr(pb,top.map(mt),t+o*C.beat,.14,gv,false))}
+    if(S.organ&&big)V.organ(pb,ch.map(mt),t,bl*.96,S.organ*B*.8);
+    if(S.brass&&big&&i%4===0)[[0,.3],[.5,.6]].forEach(([o,l])=>V.brass(pb,top.map(x=>mt(x+12)),t+o*C.beat,l*C.beat,S.brass*B*.8));
+    /* the wink: a little answering lick at the end of every fourth bar */
+    if(i%4===3&&S.wit&&R()<(big?.9:.6)){const w=S.wit[(R()*S.wit.length)|0],tw=t+(C.bpb-1)*C.beat,hi=ch.map(x=>x+12);
+      if(w==='synth')[0,1,2,3].forEach(k=>V.synth(pb,mt(hi[k%3]+12*Math.floor(k/3)),tw+k*C.beat/4,C.beat*.2,.55*B+.2));
+      else if(w==='gtr')[[0,hi[2]],[.5,hi[1]],[.75,hi[2]+2]].forEach(([o,m])=>V.gtrlead(pb,mt(m),tw+o*C.beat,C.beat*.22,.5*B+.2));
+      else if(w==='organ'){V.organ(pb,hi.map(mt),tw+.5*C.beat,C.beat*.45,.9*B+.2)}
+      else if(w==='brass')[[.5,.18],[.75,.4]].forEach(([o,l])=>V.brass(pb,top.map(x=>mt(x+12)),tw+o*C.beat,l*C.beat,.8*B+.2))}
+  }
   function scheduleUntil(P,until){
     const S=P.song.S,C=P.song;
-    while(P.bar<C.bars.length&&P.t0+P.bar*4*C.beat<until){
-      const b=P.bar,info=C.bars[b],t=P.t0+b*4*C.beat,bl=4*C.beat,R=musRng(C.seed+b*7919);
-      const d=C.chordAt(b),cb=S.cb||1,first=b%cb===0,sec=info.sec;
-      const fade=sec==='outro'?Math.max(.15,1-info.i/info.len):sec==='intro'?Math.min(1,.45+info.i*.18):1;
+    while(P.bar<C.bars.length&&P.t0+P.bar*C.bpb*C.beat<until){
+      const b=P.bar,info=C.bars[b],t=P.t0+b*C.bpb*C.beat,bl=C.bpb*C.beat,R=musRng(C.seed+b*7919),inBar=o=>o<C.bpb-.01;
+      const d=C.chordAt(b),cb=S.cb||1,first=b%cb===0,sec=info.sec,tr=info.tr||0,mt=m=>mtof(m+tr);
+      const fade=S.groove?(sec==='intro'?Math.min(1,.55+info.i*.15):sec==='outro'?Math.max(.35,1-info.i*.15):1):sec==='outro'?Math.max(.15,1-info.i/info.len):sec==='intro'?Math.min(1,.45+info.i*.18):1;
       const pb=P.bus;hornOn=!!S.horn;
       if(first){
-        const span=bl*cb,pad=C.chordNotes(d,C.lowRoot+12,S.seventh?4:3).map(mtof);
+        const span=bl*cb,pad=C.chordNotes(d,C.lowRoot+12,S.seventh?4:3).map(mt);
         V.pad(pb,pad,t,span,(S.pad||1)*fade);
-        if(S.strings&&(sec==='B'||(sec==='A'&&info.i>=4)))V.strings(pb,C.chordNotes(d,C.lowRoot+24,3).map(mtof),t,span,S.strings);
-        if(S.bass&&sec!=='outro')V.bass(pb,mtof(C.lowRoot+C.deg(d)),t,span*.92,S.bass);
+        if(S.strings&&(sec==='B'||sec==='brk'||(sec==='A'&&info.i>=4)))V.strings(pb,C.chordNotes(d,C.lowRoot+24,3).map(mt),t,span,S.strings);
+        if(S.bass&&sec!=='outro')V.bass(pb,mt(C.lowRoot+C.deg(d)),t,span*.92,S.bass);
       }
       /* the accompaniment figure */
       const tones=C.chordNotes(d,C.lowRoot+24,S.seventh?4:3),kv=(.55+.3*R())*fade;
       if(sec!=='outro'||info.i<2){
-        if(S.keys==='piano'){[[0,0],[1,1],[1.5,2],[2.5,1],[3,2]].forEach(([o,k],j)=>{if(j===0||R()<.8)V.piano(pb,mtof(tones[k%tones.length]),t+o*C.beat+R()*.015,kv*(j?.7:1))})}
-        else if(S.keys==='rhodes'){[[0,[0,1,2]],[1.5,[1,2]],[2.5,[0,2]]].forEach(([o,ks])=>ks.forEach(k=>V.rhodes(pb,mtof(tones[k]),t+o*C.beat+k*.012,kv*.8)))}
-        else if(S.keys==='arp'){for(let s=0;s<8;s++){const k=[0,1,2,3,4,3,2,1][s],m=tones[k%tones.length]+12*Math.floor(k/tones.length);V.arpNote(pb,mtof(m),t+s*C.beat/2,kv*(s%2?.55:.8))}}
-        else if(S.keys==='pluck'){[0,1,2,2.5,3].forEach((o,j)=>{if(R()<.85)V.pluck(pb,mtof(tones[(j+b)%tones.length]+12),t+o*C.beat,kv*.8)})}
-        else if(S.keys==='bell'){for(let s=0;s<4;s++)if(R()<.45)V.bell(pb,mtof(tones[R()*tones.length|0]+24),t+s*C.beat+R()*.2,kv)}
+        if(S.keys==='piano'){[[0,0],[1,1],[1.5,2],[2.5,1],[3,2]].filter(x=>inBar(x[0])).forEach(([o,k],j)=>{if(j===0||R()<.8)V.piano(pb,mt(tones[k%tones.length]),t+o*C.beat+R()*.015,kv*(j?.7:1))})}
+        else if(S.keys==='rhodes'){[[0,[0,1,2]],[1.5,[1,2]],[2.5,[0,2]]].filter(x=>inBar(x[0])).forEach(([o,ks])=>ks.forEach(k=>V.rhodes(pb,mt(tones[k]),t+o*C.beat+k*.012,kv*.8)))}
+        else if(S.keys==='arp'){for(let s=0;s<C.bpb*2;s++){const k=[0,1,2,3,4,3,2,1][s],m=tones[k%tones.length]+12*Math.floor(k/tones.length);V.arpNote(pb,mt(m),t+s*C.beat/2,kv*(s%2?.55:.8))}}
+        else if(S.keys==='pluck'){[0,1,2,2.5,3].filter(inBar).forEach((o,j)=>{if(R()<.85)V.pluck(pb,mt(tones[(j+b)%tones.length]+12),t+o*C.beat,kv*.8)})}
+        else if(S.keys==='bell'){for(let s=0;s<C.bpb;s++)if(R()<.45)V.bell(pb,mt(tones[R()*tones.length|0]+24),t+s*C.beat+R()*.2,kv)}
       }
+      if(S.groove)band(P,C,info,t,bl,d,R,mt);
+      /* sleigh bells on the beat, a light shake between */
+      if(S.jingle&&sec!=='intro'&&sec!=='brk'&&(sec!=='outro'||info.i<1))for(let s=0;s<C.bpb*2;s++){if(s%2||R()<.55)V.jingle(pb,t+s*C.beat/2+R()*.012,S.jingle*fade*(s%2?.55:.9))}
       /* the tune */
-      if(S.lead&&(sec==='A'||sec==='B')){
+      if(C.carol&&info.row){const kind=sec==='B'&&S.lead2?S.lead2:S.lead,lo=(kind===S.lead?(S.lo||0):0)+((kind==='synth'||kind==='gtrlead')&&C.melBase<60?12:0);
+        info.row.forEach(([o,dur,semi])=>V.lead(pb,kind,mt(C.melBase+semi+lo),t+o*C.beat+R()*.008,dur*C.beat*.95,(.8+.15*R())*(sec==='B'?1.05:1)));
+      }
+      else if(S.lead&&(sec==='A'||sec==='B')&&!C.carol){
         const ph=sec==='A'?C.A:C.B,row=ph[info.i%4],rest=sec==='A'&&info.i>=4&&info.i<6&&R()<.35;
         if(!rest)row.forEach(([o,dur,idx])=>{
           let m=C.melBase+C.deg(idx);
           if(dur>=1.5){const pcs=C.chordNotes(d,C.lowRoot,3).map(x=>x%12);for(const k of [0,-1,1,-2,2,-3,3])if(pcs.includes((m+k)%12)){m+=k;break}}
-          V.lead(pb,S.lead,mtof(m),t+o*C.beat+R()*.01,dur*C.beat*.95,(.75+.2*R())*(sec==='B'?1.05:1));
+          if((S.lead==='synth'||S.lead==='gtrlead')&&C.melBase<60)m+=12;
+          V.lead(pb,S.lead,mt(m),t+o*C.beat+R()*.01,dur*C.beat*.95,(.75+.2*R())*(sec==='B'?1.05:1));
         });
       }
       P.bar++;
@@ -3720,13 +3867,18 @@ function makeRadio(ctx,dest){
   }
   function start(S,when,fadeIn){
     const song=composeSong(S),bus=ctx.createGain(),out=ctx.createGain(),send=ctx.createGain();
-    bus.connect(out);out.connect(dest);out.connect(send);send.gain.value=.55;send.connect(verb);
-    out.gain.setValueAtTime(0,when);out.gain.linearRampToValueAtTime(1,when+(fadeIn||2));
+    if(S.groove){const cp=ctx.createDynamicsCompressor();cp.threshold.value=-20;cp.ratio.value=3;cp.attack.value=.012;cp.release.value=.22;bus.connect(cp);cp.connect(out)}else bus.connect(out);
+    out.connect(dest);out.connect(send);send.gain.value=S.groove?.48:.55;send.connect(verb);
+    const lvl=S.groove?.72:1;   /* the band is denser, so it sits a little lower */
+    out.gain.setValueAtTime(0,when);out.gain.linearRampToValueAtTime(lvl,when+(fadeIn||2));
+    /* drums stay mostly dry */
+    const dbus=ctx.createGain(),dout=ctx.createGain(),dsend=ctx.createGain();dbus.gain.value=S.band!=null?1.6:.8;dbus.connect(dout);dout.connect(dest);dout.connect(dsend);dsend.gain.value=.1;dsend.connect(verb);
+    dout.gain.setValueAtTime(0,when);dout.gain.linearRampToValueAtTime(lvl,when+(fadeIn||2));
     let wind=null;if(S.wind){const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),l=ctx.createOscillator(),lg=ctx.createGain();src.buffer=noise;src.loop=true;f.type='bandpass';f.frequency.value=700;f.Q.value=.9;l.frequency.value=.07;lg.gain.value=380;l.connect(lg);lg.connect(f.frequency);g.gain.value=.028*S.wind;src.connect(f);f.connect(g);g.connect(bus);src.start(when);l.start(when);wind=[src,l]}
-    return {song,bus,out,send,t0:when+.05,bar:0,wind,end:when+.05+song.bars.length*4*song.beat};
+    return {song,bus,out,send,dbus,dout,dsend,t0:when+.05,bar:0,wind,end:when+.05+song.bars.length*song.bpb*song.beat};
   }
-  function release(P,secs){if(!P)return;const t=ctx.currentTime,g=P.out.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+secs);
-    if(P.wind)P.wind.forEach(n=>{try{n.stop(t+secs+.1)}catch(e){}});P.bar=1e9;setTimeout(()=>{try{P.out.disconnect();P.send.disconnect()}catch(e){}},(secs+5)*1000)}
+  function release(P,secs){if(!P)return;const t=ctx.currentTime;[P.out,P.dout].forEach(n=>{if(!n)return;const g=n.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+secs)});
+    if(P.wind)P.wind.forEach(n=>{try{n.stop(t+secs+.1)}catch(e){}});P.bar=1e9;setTimeout(()=>{try{P.out.disconnect();P.send.disconnect();if(P.dout){P.dout.disconnect();P.dsend.disconnect()}}catch(e){}},(secs+5)*1000)}
   return {V,composeSong,scheduleUntil,start,release,verb,setBank,get bank(){return bank}};
 }
 /*MUSIC-END*/
@@ -3833,6 +3985,325 @@ soundBtn.addEventListener('click',()=>{
   if(soundOn)setTimeout(()=>{if(soundOn&&actx&&actx.state!=='running')toast('소리가 막혀 있어요. 기기의 무음 모드나 볼륨을 확인해 주세요')},1200);
 });
 
+/* ================= christmas: the donut wormhole ================= */
+/* From Sunset Kuun's Blender scenes. A giant donut is the mouth of a wormhole: pink icing, sprinkles, a warm
+   light in the hole, Bred peeking out, a ring of small donuts; behind it black and pink gas swirl down into
+   a deep tunnel. It is a place of its own, like the Lagrange point: the ship can fly there and meet it where
+   the donut rabbit stood in the scene. Little Breds in Christmas colours swim round it eating lights of their own colour, with glowing
+   petals like Christmas lights and warm dust. On Dec 20 - Jan 1 (Korea time), or any time with #xmas. */
+const XMAS_ON=(()=>{if(location.hash==='#xmas')return true;const d=new Date(Date.now()+9*3600e3),m=d.getUTCMonth(),day=d.getUTCDate();return (m===11&&day>=20)||(m===0&&day<=1)})();
+const WH_S=760,WH_LOOK=new V3(0,30,-110);
+let xmas=null,goingWH=false;
+const whLabel=makeLabel('도넛 웜홀','nlabel');whLabel.style.opacity=0;
+function xmasGeo(M,center){
+  const bin=atob(M.b),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  const nv=M.nv,ni=M.ni,q=new Uint16Array(u8.buffer,0,nv*3),idx=new Uint16Array(u8.buffer,nv*6,ni),c8=new Uint8Array(u8.buffer,nv*6+ni*2,nv*3);
+  const pos=new Float32Array(nv*3),col=new Float32Array(nv*3);
+  for(let i=0;i<nv;i++)for(let a=0;a<3;a++){pos[i*3+a]=M.mn[a]+(M.mx[a]-M.mn[a])*q[i*3+a]/65535-(center?center[a]:0);col[i*3+a]=c8[i*3+a]/255}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(idx),1));g.computeVertexNormals();return g;
+}
+/* the little Bred's yellow body turns white, so each one can take its own colour */
+function whitenBred(g){const c=g.attributes.color;for(let i=0;i<c.count;i++){const r=c.getX(i),gg=c.getY(i),b=c.getZ(i);if(r>.8&&gg>.75&&b<.7)c.setXYZ(i,1,1,1)}return g}
+function petalGeo(){
+  const pts=[];for(let i=0;i<=8;i++){const t=i/8,y=t-.5,r=Math.sin(Math.PI*Math.pow(t,.72))*.42*(1-t*.15);pts.push(new THREE.Vector2(Math.max(.001,r),y))}
+  const g=new THREE.LatheGeometry(pts,7);g.scale(1,1,.55);return g;
+}
+/* a disc of swirling gas: black and pink, spiralling into a dark centre */
+function vortexMat(o){
+  return new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    uniforms:{uT:{value:0},uSpin:{value:o.spin},uTwist:{value:o.twist},uCore:{value:o.core},uGain:{value:o.gain},uSeed:{value:o.seed},uPink:{value:new THREE.Color(o.pink)},uDeep:{value:new THREE.Color(o.deep)}},
+    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:[
+      'uniform float uT,uSpin,uTwist,uCore,uGain,uSeed;uniform vec3 uPink,uDeep;varying vec2 vUv;',
+      'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+      'float n(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),u.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),u.x),u.y);}',
+      'float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}',
+      'void main(){vec2 p=vUv*2.-1.;float r=length(p);if(r>1.)discard;',
+      ' float a=atan(p.y,p.x)+uTwist*log(r+.03)-uT*uSpin;',
+      ' vec2 q=vec2(cos(a),sin(a))*(1.2+r*2.6)+uSeed;',
+      ' float g1=fbm(q*1.6+vec2(uT*.03,0.)),g2=fbm(q*2.7-vec2(0.,uT*.05)+3.1);',
+      ' float pink=smoothstep(.42,.78,g1)*smoothstep(1.,.25,r)*smoothstep(uCore*.6,uCore*1.6,r);',
+      ' float dark=smoothstep(.35,.7,g2);',
+      ' float rim=exp(-pow((r-uCore)/(uCore*.22),2.));',
+      ' vec3 col=uDeep*(.35+.65*g2);col=mix(col,vec3(0.),dark*.85);col+=uPink*pink*uGain*(1.-dark*.5);col+=uPink*rim*.9*uGain;',
+      ' float core=smoothstep(uCore*1.05,uCore*.55,r);col*=1.-core;',
+      ' float al=smoothstep(1.,.55,r)*(.55+.45*max(dark,pink));al=max(al,core*.92);',
+      ' gl_FragColor=vec4(col,al);}'].join('\n')});
+}
+const _tmpV=new V3();
+function initXmas(D){
+  /* the wormhole: up above and beyond the planets, turned toward them */
+  const root=new THREE.Group();root.position.copy(WH_POS);scene.add(root);root.lookAt(WH_LOOK);
+  const ax=new V3(D.axis[0],D.axis[1],D.axis[2]).normalize();
+  const FACE=new V3(.16,.06,1).normalize();                 /* the donut's open face, in the wormhole's own frame */
+  const comp=new THREE.Group();comp.scale.setScalar(WH_S);comp.quaternion.setFromUnitVectors(ax,FACE);root.add(comp);
+  const hole=D.hole,std=o=>new THREE.MeshStandardMaterial(Object.assign({vertexColors:true,roughness:.55,metalness:0,side:THREE.DoubleSide},o||{}));
+  const add=(g,m)=>{const me=new THREE.Mesh(g,m);comp.add(me);return me};
+  const body=add(xmasGeo(D.donut,hole),std({roughness:.7,emissive:0x2a1206}));body.material.color.setScalar(.8);   /* the bread took the sun too hard */
+  const icing=add(xmasGeo(D.icing,hole),std({roughness:.6,emissive:0x4a0f2c}));
+  /* the Bred in the hole, with a small rig: arms paddle, tail wags like a puppy's, mouth opens and closes, eyes blink.
+     Its parts are kept in the Blender scene's own space (x forward, z up), bent there, then carried into the composition */
+  const R=D.potrig,rb=atob(R.b),ru=new Uint8Array(rb.length);for(let i=0;i<rb.length;i++)ru[i]=rb.charCodeAt(i);
+  const rN=R.nv,rq=new Uint16Array(ru.buffer,0,rN*3),rIdx=new Uint16Array(ru.buffer,rN*6,R.ni),rc=new Uint8Array(ru.buffer,rN*6+R.ni*2,rN*3);
+  const rpt=Uint8Array.from(atob(R.pt),c=>c.charCodeAt(0));
+  const RB=new Float32Array(rN*3);for(let i=0;i<rN*3;i++)RB[i]=R.mn[i%3]+(R.mx[i%3]-R.mn[i%3])*rq[i]/65535;
+  const RM=new THREE.Matrix4().set(...R.M);
+  const potC=new V3();{const bb=new THREE.Box3();for(let i=0;i<rN;i++)if(rpt[i]===0)bb.expandByPoint(_tmpV.set(RB[i*3],RB[i*3+1],RB[i*3+2]).applyMatrix4(RM));bb.getCenter(potC);potC.sub(new V3(hole[0],hole[1],hole[2]))}
+  const rpos=new Float32Array(rN*3),rcol=new Float32Array(rN*3);for(let i=0;i<rN*3;i++)rcol[i]=rc[i]/255;
+  const LIME=[.74,1,.1];   /* vivid lime body */
+  for(let i=0;i<rN;i++)if(rpt[i]===3){rcol[i*3]=rcol[i*3+1]=rcol[i*3+2]=.025}   /* black eyes */
+  for(let i=0;i<rN;i++)if(rpt[i]<=2){rcol[i*3]=LIME[0];rcol[i*3+1]=LIME[1];rcol[i*3+2]=LIME[2]}
+  for(let i=0;i<rN;i++)if(rpt[i]===4||rpt[i]===5){rcol[i*3]=1;rcol[i*3+1]=.18;rcol[i*3+2]=.58}   /* hot pink heart tongue and tail spikes */   /* hot pink heart tongue */
+  const potG=new THREE.BufferGeometry();potG.setAttribute('position',new THREE.BufferAttribute(rpos,3));potG.setAttribute('color',new THREE.BufferAttribute(rcol,3));potG.setIndex(new THREE.BufferAttribute(new Uint16Array(rIdx),1));
+  /* rig data: jaw weights, eye centres, shoulders, tail base */
+  const ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+  const jawW=new Float32Array(rN),tailW=new Float32Array(rN);const eyeC=[new V3(),new V3()],eyeN=[0,0],sh=[new V3(),new V3()],shN=[0,0];let tailX=-1;
+  for(let i=0;i<rN;i++){const x=RB[i*3],y=RB[i*3+1],z=RB[i*3+2],k=rpt[i];
+    if(k===0){const dxy=Math.hypot(x-.0251,y);jawW[i]=ss(.0068,.0030,dxy)*ss(.0386,.0372,z)}   /* the round mouth under the snout */   /* the lower lip under the heart tongue */
+    if(k===0||k===5)tailW[i]=ss(.004,-.0105,x);
+    if(k===3){const e=y>0?0:1;eyeC[e].x+=x;eyeC[e].y+=y;eyeC[e].z+=z;eyeN[e]++}
+    if(k===5)tailX=Math.max(tailX,x)}
+  eyeC.forEach((c,e)=>c.divideScalar(Math.max(1,eyeN[e])));
+  const tongC=new V3();{let n=0;for(let i=0;i<rN;i++)if(rpt[i]===4){tongC.x+=RB[i*3];tongC.y+=RB[i*3+1];tongC.z+=RB[i*3+2];n++}tongC.divideScalar(Math.max(1,n))}
+  /* shoulders: the top of each arm, where it meets the body */
+  const armTop=[-1,-1];for(let i=0;i<rN;i++){const k=rpt[i];if(k===1||k===2)armTop[k-1]=Math.max(armTop[k-1],RB[i*3+2])}
+  for(let i=0;i<rN;i++){const k=rpt[i];if((k===1||k===2)&&RB[i*3+2]>armTop[k-1]-.0018){const a=k-1;sh[a].x+=RB[i*3];sh[a].y+=RB[i*3+1];sh[a].z+=RB[i*3+2];shN[a]++}}
+  sh.forEach((c,a)=>c.divideScalar(Math.max(1,shN[a])));const tailP=new V3(.004,0,.041);
+  const pot=add(potG,std({color:0xf0f0f0,roughness:.9,emissive:0x000000}));
+  pot.material.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n  totalEmissiveRadiance+=vColor.rgb*.2;')};   /* a lift that follows the vertex colour, so the lime glows a little and the eyes stay black */pot.position.copy(potC);
+  let blinkAt=2,normAcc=0;const _rv=new V3(),_rq=new THREE.Quaternion(),YA=new V3(0,1,0),ZA=new V3(0,0,1),XA=new V3(1,0,0),HC=new V3(hole[0],hole[1],hole[2]);
+  function rigPot(t,dt){
+    const mo=reduceMotion?0:Math.sin(t*2.6)*.5+.5,mouth=(Math.pow(mo,1.5)*1.25-.3)*(.75+.25*Math.sin(t*.53));   /* opens wide, then puckers small */   /* the lower lip pushes up over the tongue, then drops open */
+    blinkAt-=dt;let blink=0;if(blinkAt<.16){blink=Math.sin(Math.max(0,blinkAt)/.16*Math.PI);if(blinkAt<=0)blinkAt=2.2+Math.random()*3.5}
+    const armL=Math.sin(t*3.2)*.26,armR=Math.sin(t*3.2+Math.PI)*.26,wag=Math.sin(t*8)*.3+Math.sin(t*3.1)*.05;
+    for(let mi=0;mi<movers.length;mi++){const i=movers[mi],k=rpt[i];_rv.set(RB[i*3],RB[i*3+1],RB[i*3+2]);
+      if(tailW[i]>0){_rv.sub(tailP);_rq.setFromAxisAngle(ZA,wag*tailW[i]);_rv.applyQuaternion(_rq).add(tailP)}   /* the back half of the body bends side to side, spikes and all */
+      if(jawW[i]>0){const f=1+.34*mouth*jawW[i];_rv.x=.0251+(_rv.x-.0251)*f;_rv.y*=f}
+      else if(k===4){const sc=1+.32*Math.max(0,mouth);_rv.sub(tongC).multiplyScalar(sc).add(tongC)}   /* the heart tongue swells as the mouth opens, back to size as it closes */
+      else if(k===3&&blink>0){const c=eyeC[_rv.y>0?0:1];_rv.z=c.z+(_rv.z-c.z)*(1-.88*blink)}
+      else if(k===1||k===2){const c=sh[k-1];_rv.sub(c);_rq.setFromAxisAngle(YA,k===1?armL:armR);_rv.applyQuaternion(_rq).add(c)}
+      _rv.applyMatrix4(RM).sub(HC).sub(potC);rpos[i*3]=_rv.x;rpos[i*3+1]=_rv.y;rpos[i*3+2]=_rv.z}
+    potG.attributes.position.needsUpdate=true;
+    normAcc+=dt;if(normAcc>.09||!potG.attributes.normal){normAcc=0;potG.computeVertexNormals()}
+  }
+  const movers=[];for(let i=0;i<rN;i++){const k=rpt[i];
+    if(tailW[i]>0||jawW[i]>0||k===1||k===2||k===3||k===4)movers.push(i);
+    else{_rv.set(RB[i*3],RB[i*3+1],RB[i*3+2]).applyMatrix4(RM).sub(HC).sub(potC);rpos[i*3]=_rv.x;rpos[i*3+1]=_rv.y;rpos[i*3+2]=_rv.z}}
+  rigPot(0,0);potG.computeBoundingSphere();
+  const potSide=new V3().crossVectors(ax,new V3(0,1,0)).normalize(),_pq=new THREE.Quaternion();
+  /* coloured sprinkles all over the icing: pick icing triangles facing out of the donut's face, by area */
+  const icG=icing.geometry,ip=icG.attributes.position,ii=icG.index.array,tris=[],areas=[];let atot=0;
+  const _a=new V3(),_b=new V3(),_c=new V3(),_e1=new V3(),_e2=new V3(),_n=new V3();
+  for(let k=0;k<ii.length;k+=3){_a.fromBufferAttribute(ip,ii[k]);_b.fromBufferAttribute(ip,ii[k+1]);_c.fromBufferAttribute(ip,ii[k+2]);
+    _n.crossVectors(_e1.subVectors(_b,_a),_e2.subVectors(_c,_a));const ar=_n.length()*.5;_n.normalize();
+    if(Math.abs(_n.dot(ax))>.6&&ar>0){tris.push(k);atot+=ar;areas.push(atot)}}
+  /* spread evenly: many random candidates by area, then keep only those not too close to one already kept */
+  const NSP=275,NST=45,cands=[];
+  for(let c=0;c<6000;c++){const r=Math.random()*atot;let lo=0,hi=areas.length-1;while(lo<hi){const m=(lo+hi)>>1;if(areas[m]<r)lo=m+1;else hi=m}
+    const k=tris[lo];_a.fromBufferAttribute(ip,ii[k]);_b.fromBufferAttribute(ip,ii[k+1]);_c.fromBufferAttribute(ip,ii[k+2]);
+    let u=Math.random(),v=Math.random();if(u+v>1){u=1-u;v=1-v}
+    const P=_a.clone().addScaledVector(_e1.subVectors(_b,_a),u).addScaledVector(_e2.subVectors(_c,_a),v),N=new V3().crossVectors(_e1,_e2).normalize();if(N.dot(ax)<0)N.negate();cands.push({P,N})}
+  let picks=[];for(let dmin=Math.sqrt(atot/(NSP+NST))*1.05;picks.length<NSP+NST&&dmin>1e-6;dmin*=.93){picks=[];
+    for(const c of cands){if(picks.every(q=>q.P.distanceToSquared(c.P)>dmin*dmin)){picks.push(c);if(picks.length>=NSP+NST)break}}}
+  for(let i=picks.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[picks[i],picks[j]]=[picks[j],picks[i]]}
+  const SPC=['#ff2b4a','#8a2bff','#2bdc4a','#ff8a1a','#ffe9f6','#ffffff','#2bb8ff','#ffd21a'].map(c=>new THREE.Color(c));
+  const spG=new THREE.CylinderGeometry(.00042,.00042,.003,5,1);
+  const sp=new THREE.InstancedMesh(spG,new THREE.MeshStandardMaterial({roughness:.35}),NSP);
+  const _o=new THREE.Object3D(),_tg=new V3();
+  for(let i=0;i<NSP;i++){const pk=picks[i%picks.length];_n.copy(pk.N);_o.position.copy(pk.P).addScaledVector(_n,.0006);
+    _tg.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).cross(_n).normalize();     /* lying flat on the cream, any direction */
+    _o.quaternion.setFromUnitVectors(new V3(0,1,0),_tg);_o.updateMatrix();sp.setMatrixAt(i,_o.matrix);sp.setColorAt(i,SPC[i%SPC.length]);
+  }
+  comp.add(sp);
+  /* little stars among the sprinkles */
+  const stShape=new THREE.Shape();for(let k=0;k<10;k++){const r=k%2?.42:1,an=Math.PI/2+k*Math.PI/5;k?stShape.lineTo(Math.cos(an)*r,Math.sin(an)*r):stShape.moveTo(Math.cos(an)*r,Math.sin(an)*r)}stShape.closePath();
+  const stG=new THREE.ExtrudeGeometry(stShape,{depth:.35,bevelEnabled:false});stG.center();stG.rotateX(-Math.PI/2);stG.scale(.0016,.0016,.0016);
+  const STC=['#ffd23a','#fff4d6','#ff2b4a','#ffd23a','#7fe0ff'].map(c=>new THREE.Color(c));
+  const st=new THREE.InstancedMesh(stG,new THREE.MeshStandardMaterial({roughness:.3,metalness:.25,emissive:0x2a1c00}),NST);
+  for(let i=0;i<NST;i++){const pk=picks[(NSP+i)%picks.length];_n.copy(pk.N);_o.position.copy(pk.P).addScaledVector(_n,.0006);
+    _o.quaternion.setFromUnitVectors(new V3(0,1,0),_n);_o.rotateY(Math.random()*6.3);_o.scale.setScalar(.8+Math.random()*.6);_o.updateMatrix();st.setMatrixAt(i,_o.matrix);st.setColorAt(i,STC[i%STC.length]);
+  }
+  comp.add(st);_o.scale.setScalar(1);
+  const spin=new THREE.Group();comp.add(spin);[body,icing,sp,st].forEach(m=>{comp.remove(m);spin.add(m)});
+  const sdG=xmasGeo(D.sdonut,null),siG=xmasGeo(D.sicing,null);
+  const choco=new THREE.MeshStandardMaterial({color:0xC98250,roughness:.7}),pinkTop=new THREE.MeshStandardMaterial({color:0xE0409A,roughness:.4,emissive:0x2a0616}),chocoTop=new THREE.MeshStandardMaterial({color:0x3a1a0c,roughness:.35});
+  const smalls=D.smalls.map(s=>{const g=new THREE.Group();const p0=new V3(s.p[0]-hole[0],s.p[1]-hole[1],s.p[2]-hole[2]);
+    g.position.copy(p0);g.quaternion.set(s.q[0],s.q[1],s.q[2],s.q[3]);g.scale.setScalar(s.s);
+    g.add(new THREE.Mesh(sdG,choco));g.add(new THREE.Mesh(siG,s.kind==='choco'?chocoTop:pinkTop));   /* every small donut has its bread, with chocolate or pink icing */
+    comp.add(g);return {g,p0,q0:g.quaternion.clone(),spin:(Math.random()-.5)*.6}});
+  /* behind the donut: three discs of gas, each deeper, smaller and slower, so the dark goes on and on */
+  const vort=[
+    {z:-40,s:560,o:{spin:.05,twist:2.6,core:.16,gain:1.25,seed:1.3,pink:'#ff4fa8',deep:'#2a0a22'}},
+    {z:-210,s:330,o:{spin:-.08,twist:3.4,core:.2,gain:1.05,seed:7.1,pink:'#ff7ac4',deep:'#1a0616'}},
+    {z:-480,s:200,o:{spin:.12,twist:4.2,core:.26,gain:.9,seed:3.7,pink:'#ff9ad6',deep:'#0a0208'}}
+  ].map(v=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),vortexMat(v.o));m.scale.set(v.s,v.s,1);m.quaternion.setFromUnitVectors(new V3(0,0,1),FACE);m.position.copy(FACE).multiplyScalar(v.z);root.add(m);return m});
+  vort.forEach((m,i)=>m.renderOrder=-3-i);
+  /* light in the hole, and a pink glow around the whole mouth */
+  const lamp=new THREE.PointLight(0xff8a4c,.2,120,1.3);lamp.position.copy(FACE).multiplyScalar(-45);root.add(lamp);
+  const fill=new THREE.PointLight(0xffd6c0,.8,700,1);fill.position.set(60,80,260);root.add(fill);
+  /* even it out: the sun lights one side hard, so a soft pink-white light from the far side, and a dim one from behind */
+  root.updateMatrixWorld(true);const sunDir=root.worldToLocal(SUN_POS.clone()).normalize();
+  const fill2=new THREE.PointLight(0xffd0e0,.9,650,1);fill2.position.copy(sunDir).multiplyScalar(-260).addScaledVector(FACE,90);root.add(fill2);
+  const fill3=new THREE.PointLight(0xff9cc8,.28,500,1);fill3.position.copy(FACE).multiplyScalar(-220);root.add(fill3);
+  const glow=new THREE.Sprite(spriteMat(glowTex,'#ff9a6a',.22));glow.material.depthTest=true;glow.scale.set(30,30,1);glow.position.copy(FACE).multiplyScalar(-10);root.add(glow);
+  const halo=new THREE.Sprite(spriteMat(softTex,'#ff6fb0',.1));halo.scale.set(380,380,1);halo.position.copy(FACE).multiplyScalar(-60);root.add(halo);
+  /* where the donut rabbit stood: the ship comes here to meet the wormhole */
+  const meet=new V3(.039,-.013,.03).multiplyScalar(WH_S);
+  const meetWorld=()=>comp.localToWorld(meet.clone().divideScalar(WH_S));
+  body.userData.kind='wormhole';icing.userData.kind='wormhole';glow.userData.kind='wormhole';
+  /* Breds swimming around the wormhole, each after the lights of its own colour */
+  /* Christmas colours: each Bred has one, and goes after the lights of the same colour */
+  const XC=[{b:'#b8202f',p:'#ff3046'},{b:'#2a7a48',p:'#36e070'},{b:'#c99a2e',p:'#ffc640'},{b:'#e6e0d4',p:'#fff1d8'}];
+  const swG=xmasGeo(D.lbredMid,null);{const c=swG.attributes.color;for(let i=0;i<c.count;i++)if(c.getX(i)>.97&&Math.abs(c.getY(i)-.8)<.03&&Math.abs(c.getZ(i)-.886)<.03)c.setXYZ(i,1,.18,.58);else if(Math.abs(c.getX(i)-.486)<.02&&Math.abs(c.getY(i)-.486)<.02)c.setXYZ(i,.025,.025,.025);else if(c.getX(i)>.9&&c.getY(i)>.88&&c.getZ(i)<.6)c.setXYZ(i,LIME[0],LIME[1],LIME[2])}   /* pastel pink spikes and tongue to hot pink */
+  swG.computeBoundingBox();const swC=new V3(),swZ=new V3();swG.boundingBox.getCenter(swC);swG.boundingBox.getSize(swZ);swG.translate(-swC.x,-swC.y,-swC.z);
+  { /* turn it so the head (where the eyes are) points along +z */
+    const pa=swG.attributes.position,ca=swG.attributes.color;let ex=0,ez=0,en=0;
+    for(let i=0;i<pa.count;i++)if(Math.max(ca.getX(i),ca.getY(i),ca.getZ(i))<.6){ex+=pa.getX(i);ez+=pa.getZ(i);en++}
+    if(swZ.x>=swZ.z)swG.rotateY(ex>=0?-Math.PI/2:Math.PI/2);else if(ez<0)swG.rotateY(Math.PI);
+  }
+  const SW_LEN=Math.max(swZ.x,swZ.z);
+  /* the little Breds and their lights stay on the near side: never past the pink swirl right behind the donut */
+  const FW=FACE.clone().applyQuaternion(root.quaternion).normalize(),ZMIN=-22;
+  const keepFront=v=>{const dz=_kf.copy(v).sub(WH_POS).dot(FW);if(dz<ZMIN)v.addScaledVector(FW,ZMIN-dz);return v},_kf=new V3();
+  const NS=reduceMotion?8:16,BR=165,inSphere=(c,rmin,rmax)=>{const v=new V3(Math.random()-.5,(Math.random()-.5)*.8,Math.random()-.5).normalize();v.multiplyScalar(rmin+Math.random()*(rmax-rmin));
+    const dz=v.dot(FW);if(dz<ZMIN+8)v.addScaledVector(FW,(ZMIN+8-dz)+Math.random()*60);return v.add(c)};
+  /* each swimmer wags the back half of its body like the Bred in the hole: bent in the vertex shader, its own phase per instance */
+  swG.computeBoundingBox();const swZmin=swG.boundingBox.min.z,swZmax=swG.boundingBox.max.z;
+  const swPh=new Float32Array(NS);for(let i=0;i<NS;i++)swPh[i]=Math.random()*6.283;swG.setAttribute('aPh',new THREE.InstancedBufferAttribute(swPh,1));
+  const swU={uT:{value:0}};
+  const swMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:0,side:THREE.DoubleSide});
+  swMat.onBeforeCompile=sh=>{sh.uniforms.uT=swU.uT;
+    sh.vertexShader='uniform float uT;attribute float aPh;\nvec3 wagB(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);}\n'+sh.vertexShader
+      .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nfloat wq=clamp(('+(swZmin*0+0).toFixed(6)+'-position.z)/('+(0-swZmin*.95).toFixed(6)+'),0.,1.);wq=wq*wq*(3.-2.*wq);float wa=sin(uT*7.5+aPh)*.55*wq;objectNormal=wagB(objectNormal,wa);')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=wagB(transformed,wa);');};
+  const swim=new THREE.InstancedMesh(swG,swMat,NS);swim.frustumCulled=false;
+  const S=[];for(let i=0;i<NS;i++){const g=i%XC.length,c=new THREE.Color(1,1,1);S.push({p:inSphere(WH_POS,55,BR),
+    d:new V3(Math.random()-.5,(Math.random()-.5)*.4,Math.random()-.5).normalize(),sp:1.3+Math.random()*1.2,s:(420+Math.random()*320),ph:Math.random()*6.3,turn:(Math.random()-.5)*.6,g,tgt:-1,look:Math.random(),gulp:0});swim.setColorAt(i,c)}
+  scene.add(swim);
+  /* glowing petals like Christmas lights, with soft halos */
+  const LIGHTS=XC.map(x=>new THREE.Color(x.p));
+  const NP=reduceMotion?220:420,NF=reduceMotion?90:180,NT=NP+NF,BOX=74,pG=petalGeo();
+  const pm=new THREE.InstancedMesh(pG,new THREE.MeshBasicMaterial({transparent:true,opacity:.92,depthWrite:false}),NT);pm.frustumCulled=false;
+  const P=[];for(let i=0;i<NP;i++){P.push({p:new V3((Math.random()-.5)*BOX,(Math.random()-.5)*BOX,(Math.random()-.5)*BOX),v:new V3((Math.random()-.5),(Math.random()-.5),(Math.random()-.5)).multiplyScalar(.35),
+    s:.28+Math.pow(Math.random(),2)*1.1,g:i%LIGHTS.length,c:LIGHTS[i%LIGHTS.length],born:-9,ph:Math.random()*6.3,tw:.6+Math.random()*1.6,q:new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random()*6,Math.random()*6,Math.random()*6)),w:new V3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize(),wr:(Math.random()-.5)*.8})}
+  for(let i=0;i<NF;i++){const a={...P[i%NP]};a.anch=true;a.p=inSphere(WH_POS,50,BR);a.v=new V3();a.s=1.1+Math.random()*1.9;a.g=i%LIGHTS.length;a.c=LIGHTS[a.g];a.born=-9;a.ph=Math.random()*6.3;a.q=a.q.clone();P.push(a)}
+  P.forEach((a,i)=>pm.setColorAt(i,a.c));scene.add(pm);
+  const hpos=new Float32Array(NT*3),hcol=new Float32Array(NT*3),hG=new THREE.BufferGeometry();
+  hG.setAttribute('position',new THREE.BufferAttribute(hpos,3));hG.setAttribute('color',new THREE.BufferAttribute(hcol,3));
+  const halos=new THREE.Points(hG,new THREE.PointsMaterial({size:3.4,map:glowTex,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:true}));
+  halos.frustumCulled=false;scene.add(halos);
+  const ND=reduceMotion?900:1800,DB=110,dbase=new Float32Array(ND*3),dpos=new Float32Array(ND*3);for(let i=0;i<ND*3;i++)dbase[i]=(Math.random()-.5)*DB;
+  const dG=new THREE.BufferGeometry();dG.setAttribute('position',new THREE.BufferAttribute(dpos,3));
+  const dust=new THREE.Points(dG,new THREE.PointsMaterial({color:0xff9a5c,size:.22,sizeAttenuation:true,transparent:true,opacity:.75,blending:THREE.AdditiveBlending,depthWrite:false,map:softTex}));
+  dust.frustumCulled=false;scene.add(dust);
+  const _pc=new V3(),_pw=new V3(),_pv=new V3(),col=new THREE.Color(),_q=new THREE.Quaternion(),_s=new V3(),_p=new V3(),_m4=new THREE.Matrix4(),_t=new V3(),wrap=(x,b)=>((x%b)+b*1.5)%b-b/2;
+  let t=0;
+  function update(dt){
+    t+=dt;
+    vort.forEach(m=>m.material.uniforms.uT.value=reduceMotion?t*.3:t);swU.uT.value=reduceMotion?t*.3:t;
+    smalls.forEach(s=>{_q.setFromAxisAngle(ax,t*.03);s.g.position.copy(s.p0).applyQuaternion(_q);s.g.quaternion.copy(_q).multiply(s.q0);s.g.rotateZ(t*s.spin)});
+    { /* the Bred in the hole peeks out and back, looks around, nods */
+      const peek=reduceMotion?0:(Math.sin(t*.45)*.6+Math.sin(t*.17+1.3)*.4),look=Math.sin(t*.33)*.32+Math.sin(t*.91+.4)*.1,nod=Math.sin(t*.7+.8)*.09+Math.max(0,Math.sin(t*2.3))*.05;
+      pot.position.copy(potC).addScaledVector(ax,.0045*peek);rigPot(t,dt);
+      spin.quaternion.setFromAxisAngle(ax,(reduceMotion?.02:.07)*t);
+      pot.quaternion.setFromAxisAngle(ax,look);_pq.setFromAxisAngle(potSide,nod);pot.quaternion.multiply(_pq);
+    }
+    lamp.intensity=.2+Math.sin(t*1.3)*.03;glow.material.opacity=.2+Math.sin(t*1.3)*.04;
+    const cx=camera.position.x,cy=camera.position.y,cz=camera.position.z;
+    /* keep the lights off the Bred in the hole: none inside a bubble around it */
+    if(!potG.boundingSphere)potG.computeBoundingSphere();
+    pot.updateMatrixWorld();_pc.copy(potG.boundingSphere.center).applyMatrix4(pot.matrixWorld);const pR=potG.boundingSphere.radius*pot.matrixWorld.getMaxScaleOnAxis()*1.25+3;
+    /* ...and none drawn over it from where we look: fade any light inside the cone from the camera to the Bred */
+    _pw.copy(_pc).sub(camera.position);const pw2=_pw.lengthSq();
+    const clearOfPot=q=>{const near=Math.min(1,Math.max(0,(q.distanceTo(_pc)-pR)/(pR*.4)));_pv.copy(q).sub(camera.position);const tp=_pv.dot(_pw)/pw2;
+      if(tp<=0||tp>=1.05)return near;const perp=_pv.addScaledVector(_pw,-tp).length(),rr=pR*Math.min(1,tp);return near*Math.min(1,Math.max(0,(perp-rr)/(rr*.5+.5)))};
+
+    for(let i=0;i<NT;i++){const a=P[i];
+      if(!reduceMotion){a.v.x+=(Math.random()-.5)*dt*.6;a.v.y+=(Math.random()-.5)*dt*.6;a.v.z+=(Math.random()-.5)*dt*.6;a.v.multiplyScalar(1-dt*.4);a.p.addScaledVector(a.v,dt)}
+      if(a.anch){_p.copy(a.p);if(_p.distanceTo(WH_POS)>BR)a.v.addScaledVector(_t.copy(WH_POS).sub(_p).normalize(),dt*.8);keepFront(a.p)}
+      else _p.set(cx+wrap(a.p.x-cx,BOX),cy+wrap(a.p.y-cy,BOX),cz+wrap(a.p.z-cz,BOX));
+      _q.setFromAxisAngle(a.w,t*a.wr);_q.premultiply(a.q);
+      const d=_p.distanceTo(camera.position),near=Math.min(1,Math.max(0,(d-1.5)/3))*clearOfPot(_p),far=a.anch?1:Math.min(1,Math.max(0,(BOX*.5-d)/10));
+      const grow=Math.min(1,(t-a.born)/1.2);_s.setScalar(a.s*Math.max(.001,near*far*grow));_o.position.copy(_p);_o.quaternion.copy(_q);_o.scale.copy(_s);_o.updateMatrix();pm.setMatrixAt(i,_o.matrix);
+      const k=.55+.45*Math.sin(t*a.tw+a.ph);col.copy(a.c).multiplyScalar(.55+k*.9);pm.setColorAt(i,col);
+      hpos[i*3]=_p.x;hpos[i*3+1]=_p.y;hpos[i*3+2]=_p.z;const hk=.5*k*near*far*Math.min(1.6,a.s*1.4);hcol[i*3]=a.c.r*hk;hcol[i*3+1]=a.c.g*hk;hcol[i*3+2]=a.c.b*hk;
+    }
+    hG.attributes.position.needsUpdate=true;hG.attributes.color.needsUpdate=true;
+    /* Breds swim nose first with a little tail beat, look for a light of their own colour, swim to it and eat it */
+    for(let i=0;i<NS;i++){const a=S[i];
+      _p.copy(a.p);
+      const size=a.s*SW_LEN;
+      a.look-=dt;
+      if(a.look<=0){a.look=.6+Math.random()*.6;let best=-1,bd=60*60;
+        for(let j=NP;j<NT;j++){if(t-P[j].born<1.2)continue;const dx=hpos[j*3]-_p.x,dy=hpos[j*3+1]-_p.y,dz=hpos[j*3+2]-_p.z,d2=dx*dx+dy*dy+dz*dz;if(d2<bd){bd=d2;best=j}}
+        a.tgt=best}
+      let chase=0;
+      if(a.tgt>=0){const j=a.tgt;_t.set(hpos[j*3]-_p.x,hpos[j*3+1]-_p.y,hpos[j*3+2]-_p.z);const dd=_t.length();
+        if(dd<size*.55){ /* gulp */
+          P[j].born=t;P[j].p.copy(inSphere(WH_POS,50,BR));P[j].v.set(0,0,0);
+          a.gulp=1;a.tgt=-1;a.look=1.5+Math.random()*2;
+          if(typeof mEmit==='function')for(let e=0;e<5;e++)mEmit(_v.copy(_p).addScaledVector(a.d,size*.5).add(new V3((Math.random()-.5)*.6,(Math.random()-.5)*.6,(Math.random()-.5)*.6)),'#'+P[j].c.getHexString(),.35,.5);
+        }else if(dd<70){chase=1;_t.divideScalar(dd);a.d.lerp(_t,Math.min(1,dt*1.6)).normalize()}}
+      if(!reduceMotion){
+        if(!chase){_t.set(Math.sin(t*.3+a.ph),Math.sin(t*.23+a.ph*2)*.35,Math.cos(t*.27+a.ph)).multiplyScalar(a.turn*dt);a.d.add(_t).normalize()}
+        const dc=_p.distanceTo(WH_POS);
+        if(dc>BR)a.d.lerp(_t.copy(WH_POS).sub(_p).normalize(),Math.min(1,dt*.8)).normalize();
+        else if(dc<48)a.d.lerp(_t.copy(_p).sub(WH_POS).normalize(),Math.min(1,dt*1.5)).normalize();
+        if(_t.copy(_p).sub(WH_POS).dot(FW)<ZMIN+25)a.d.lerp(FW,Math.min(1,dt*1.8)).normalize();   /* turn back before the swirl */
+        const stroke=Math.sin(t*(5+a.sp*1.5)+a.ph);
+        a.p.addScaledVector(a.d,a.sp*3.2*(chase?1.9:1)*(1+.35*stroke)*dt);keepFront(a.p);
+      }
+      a.gulp=Math.max(0,a.gulp-dt*2.2);
+      const d=_p.distanceTo(camera.position),k=Math.min(1,Math.max(0,(d-3)/6));
+      _m4.lookAt(_t.copy(_p).add(a.d),_p,UP);_q.setFromRotationMatrix(_m4);_o.quaternion.copy(_q);
+      _o.rotateY(Math.sin(t*(5+a.sp*1.5)+a.ph)*.28);_o.rotateZ(Math.sin(t*1.1+a.ph)*.12);
+      const sc=a.s*k*(1+.18*Math.sin(a.gulp*Math.PI));
+      _o.position.copy(_p);_o.scale.set(sc*(1+.12*a.gulp),sc*(1-.06*a.gulp),sc);_o.updateMatrix();swim.setMatrixAt(i,_o.matrix);
+    }
+    swim.instanceMatrix.needsUpdate=true;
+    pm.instanceMatrix.needsUpdate=true;if(pm.instanceColor)pm.instanceColor.needsUpdate=true;
+    const dr=reduceMotion?0:t*.35;
+    for(let i=0;i<ND;i++){const j=i*3;dpos[j]=cx+wrap(dbase[j]+dr*.3-cx,DB);dpos[j+1]=cy+wrap(dbase[j+1]+Math.sin(i)*dr*.2-cy,DB);dpos[j+2]=cz+wrap(dbase[j+2]-dr*.2-cz,DB)}
+    dG.attributes.position.needsUpdate=true;
+    /* the name floats above the wormhole when it is far away */
+    proj.copy(WH_POS);proj.y+=80;const dl=camera.position.distanceTo(WH_POS);proj.project(camera);
+    const vis=proj.z<1&&dl>260&&!atWH;whLabel.style.opacity=vis?.85:0;
+    if(vis)whLabel.style.transform='translate('+((proj.x*.5+.5)*W)+'px,'+((-proj.y*.5+.5)*H)+'px) translate(-50%,-50%)';
+  }
+  return {update,root,meetWorld,hits:[body,icing,glow],_pot:pot,_swim:S,_eaten:()=>P.filter(a=>a.born>0).length};
+}
+function goWormhole(){
+  if(mode!=='space'||busy||!xmas)return;
+  if(atWH){openWormholePanel();return}
+  closeSheet();setFlyby(null);stopMood();hideHint();
+  cruising=false;here=null;atLagrange=false;goingLG=false;atWH=false;travelling=true;goingWH=true;updateCockpit();
+  const park=xmas.meetWorld(),start=ship.grp.position.clone(),dur=Math.min(9,Math.max(2.5,start.distanceTo(park)/45));
+  const tv=park.clone().sub(start);cam.tYaw=Math.atan2(-tv.x,-tv.z);cam.tDist=18;cam.autoAim=true;cam.tPitch=.2;
+  flyShip(park,dur,()=>{
+    travelling=false;goingWH=false;atWH=true;
+    const focus=xmas.root.localToWorld(new V3(10,-4,10)),eye=xmas.root.localToWorld(new V3(95,20,200)),d=eye.sub(focus).normalize();
+    cam.tYaw=Math.atan2(d.x,d.z);cam.tPitch=Math.asin(Math.max(-.5,Math.min(.5,d.y)));cam.autoAim=true;cam.tFocus.copy(focus);cam.tDist=150*Math.max(1,.75/camera.aspect);
+    updateCockpit();toast('도넛 웜홀에 닿았어요');
+  });
+}
+function openWormholePanel(){
+  let acts='';
+  if(!atWH)acts+='<button class="gold" id="whGo">이곳으로 가기</button>';
+  else acts+='<button class="ghost" id="whCruise">항해 계속하기</button>';
+  openSheet('<h2 class="pname">도넛 웜홀</h2><p class="sub">이무기 브레드가 건너온 다른 차원의 문이에요. 도넛 너머로는 검은 가스와 분홍 가스가 끝없이 소용돌이치고, 문을 빠져나온 작은 브레드들이 웜홀 주위를 헤엄쳐 다녀요.</p>'+
+    '<div class="bgm"><span class="n" aria-hidden="true">🍩</span><div><p class="track">Grow Up Bred</p><p class="bgm-state">아트웍 〈Grow Up Bred〉를 라그라 우주에 구현했어요.</p></div></div>'+
+    '<div class="actions">'+acts+'</div>','wormhole');
+  const g=$('#whGo');if(g)g.addEventListener('click',goWormhole);
+  const c=$('#whCruise');if(c)c.addEventListener('click',startCruise);
+}
+if(XMAS_ON){
+  fetch('xmas.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(D=>{
+    xmas=initXmas(D);
+    try{const k='lagra:xmas-hello',today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);if(localStorage.getItem(k)!==today){localStorage.setItem(k,today);setTimeout(()=>toast('메리 크리스마스! 하늘 저편에 도넛 웜홀이 열렸어요'),2500)}}catch(e){}
+  }).catch(()=>{});
+}
+
 /* ================= loop ================= */
 const tmp=new V3(),mid=new V3(),out=new V3(),proj=new V3();
 let W=innerWidth,H=innerHeight,clock=0;
@@ -3841,7 +4312,7 @@ function setupFX(){
   if(!THREE.EffectComposer||!THREE.RenderPass||!THREE.UnrealBloomPass)return;
   try{
     composer=new THREE.EffectComposer(renderer);renderPass=new THREE.RenderPass(scene,camera);composer.addPass(renderPass);
-    bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.95,.6,.6);
+    bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.8,.7,.74);
     bloomPass.bloomTintColors=[new V3(1,1,1),new V3(1,.96,.92),new V3(1,.9,.84),new V3(1,.86,.78),new V3(1,.82,.74)];
     bloomPass.compositeMaterial.uniforms.bloomTintColors.value=bloomPass.bloomTintColors;
     composer.addPass(bloomPass);
@@ -3905,7 +4376,7 @@ function updatePlanet(p,dt){
 const IDLE_WARN=8,IDLE_GO=12;let idleT=0,idleWarned=false;
 ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,()=>{idleT=0;idleWarned=false},{capture:true,passive:true}));
 function idleResume(dt){
-  const parked=mode==='space'&&here&&!travelling&&!cruising&&!busy&&!sheetKind&&!introView&&!atLagrange&&!ship.moving&&setupEl.hidden&&!dragging;
+  const parked=mode==='space'&&here&&!travelling&&!cruising&&!busy&&!sheetKind&&!introView&&!atLagrange&&!atWH&&!ship.moving&&setupEl.hidden&&!dragging;
   if(!parked){idleT=0;idleWarned=false;return}
   idleT+=dt;
   if(!idleWarned&&idleT>=IDLE_WARN){idleWarned=true;showHint('잠시 후 다시 항해를 떠나요.')}
@@ -3917,7 +4388,7 @@ function frame(now){
   visAcc+=dt;if(visAcc>1){visAcc=0;skyShowerOn=showerState().active;refreshVisitors();if(room)updateCrew()}
   if(forceBig&&demoAt&&Date.now()>demoAt+demoMs()){demoAt=Date.now();lastActive=false}
   const k=1-Math.pow(.04,dt),kf=1-Math.pow(.0015,dt);
-  const cruiseCam=mode==='space'&&!here&&!ship.moving&&!introView&&!atLagrange;
+  const cruiseCam=mode==='space'&&!here&&!ship.moving&&!introView&&!atLagrange&&!atWH;
   if(mode==='space'){
     updateShip(dt);
     if(travelling)cam.tFocus.copy(ship.grp.position);
@@ -3931,7 +4402,7 @@ function frame(now){
   else if(surf)updateSurface(dt);
   cam.focus.lerp(cam.tFocus,(travelling||cruiseCam)?kf:k);cam.dist+=(cam.tDist-cam.dist)*k;
   if(cam.autoAim&&!dragging){cam.yaw+=angDiff(cam.tYaw,cam.yaw)*k*.8;cam.pitch+=(cam.tPitch-cam.pitch)*k*.8}
-  else if(!dragging&&!reduceMotion&&mode==='space'&&(here||introView||atLagrange))cam.yaw+=dt*(introView?.02:.008);
+  else if(!dragging&&!reduceMotion&&mode==='space'&&(here||introView||atLagrange||atWH))cam.yaw+=dt*(introView?.02:.008);
   const cp=Math.cos(cam.pitch);
   camera.position.set(cam.focus.x+cam.dist*cp*Math.sin(cam.yaw),cam.focus.y+cam.dist*Math.sin(cam.pitch),cam.focus.z+cam.dist*cp*Math.cos(cam.yaw));
   camera.lookAt(cam.focus);
@@ -3941,7 +4412,7 @@ function frame(now){
   if(mode==='space'){
     planets.forEach(p=>updatePlanet(p,dt));updateNebulae(dt);updateNebEnter();sunCore.lookAt(camera.position);
     others.forEach(o=>{if(o.grp.visible)updateTraveler(o,dt)});
-    updateMyPulse(dt);updateGreet();if(crewEl.hidden)updateCrew();updateShower(dt);
+    updateMyPulse(dt);updateGreet();if(crewEl.hidden)updateCrew();updateShower(dt);if(xmas)xmas.update(dt);
     others.forEach(o=>{
       proj.copy(o.grp.position);proj.y+=2.4;
       const d=camera.position.distanceTo(o.grp.position);proj.project(camera);
