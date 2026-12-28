@@ -853,7 +853,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ================= storage ================= */
 const KEY='lagra:v2';
 /* prototype builds: each new build starts again from creating your planet, so every change is seen from the very first step */
-const BUILD='2026-12-28n';
+const BUILD='2026-12-29c';
 /* a new version keeps everyone's planet; lagraspace.com/#reset starts over from the launch (for testing) */
 function load(){try{
   if(location.hash==='#reset'){localStorage.removeItem(KEY);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return {build:BUILD}}
@@ -1710,7 +1710,7 @@ const sunLight=new THREE.DirectionalLight(0xffd9a8,.98);sunLight.position.copy(S
 /* the sun is drawn analytically per pixel (no stretched texture), with a touch of dither so the glow never bands into spots */
 const sunCore=new THREE.Mesh(new THREE.PlaneGeometry(700,700),new THREE.ShaderMaterial({
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:'varying vec2 vUv;void main(){float d=length(vUv-0.5)*2.0;float core=exp(-d*d*170.0);float glow=exp(-d*d*24.0)*0.45;float halo=pow(max(0.0,1.0-d),2.6)*0.16;vec3 col=vec3(1.0,0.96,0.9)*core*1.25+vec3(1.0,0.92,0.82)*glow+vec3(1.0,0.86,0.74)*halo;float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);col+=(n-0.5)/160.0;gl_FragColor=vec4(max(col,0.0),1.0);}',
+  fragmentShader:'varying vec2 vUv;void main(){float d=length(vUv-0.5)*2.0;float core=exp(-d*d*170.0);float glow=exp(-d*d*24.0)*0.45;float halo=pow(max(0.0,1.0-d),2.6)*0.16;vec3 col=vec3(1.0,0.96,0.9)*core*0.62+vec3(1.0,0.92,0.82)*glow*0.4+vec3(1.0,0.86,0.74)*halo*0.6;float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);col+=(n-0.5)/160.0;gl_FragColor=vec4(max(col,0.0),1.0);}',
   transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
 sunCore.position.copy(SUN_POS);
 sunCore.userData={kind:'sun'};scene.add(sunCore);
@@ -1735,7 +1735,7 @@ function cloudTex(seed){
 }
 const cloudTexs=[cloudTex(11),cloudTex(23),cloudTex(37)];
 const NEB_PAL={music:['#8F88C9','#8F88C9','#6E68A8','#FF6B2C'],travel:['#1F5E5C','#2E8A84','#1F5E5C','#8F88C9'],life:['#C42A1C','#FF6B2C','#C42A1C','#8F88C9']};
-const NEB_CORE={music:'#FF6B2C',travel:'#F2EEE8',life:'#FF9A52'};
+const NEB_CORE={music:'#C2562A',travel:'#6E68A8',life:'#C2562A'};   /* hearts stay coloured, never white */
 const nebClouds=[],nebLabels=[];
 Object.keys(NEB).forEach((k,ix)=>{
   const n=NEB[k],R=rng(31+ix),c=new V3(...n.pos),pal=NEB_PAL[k]||[n.color];
@@ -1744,10 +1744,10 @@ Object.keys(NEB).forEach((k,ix)=>{
   for(let i=0;i<24;i++){
     const off=new V3(gauss()*78,gauss()*30,gauss()*58).applyQuaternion(tilt);
     const core=1-Math.min(1,off.length()/90);
-    const col=new THREE.Color(pal[Math.floor(R()*pal.length)]).lerp(new THREE.Color(NEB_CORE[k]||'#F2EEE8'),core*.45*R());
+    const col=new THREE.Color(pal[Math.floor(R()*pal.length)]).lerp(new THREE.Color(NEB_CORE[k]||'#6E68A8'),core*.3*R()).multiplyScalar(.62);
     const m=new THREE.SpriteMaterial({map:cloudTexs[i%3],color:col,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,rotation:R()*6.283});
     const s=new THREE.Sprite(m),sc=70+R()*90;s.scale.set(sc,sc*(.7+R()*.4),1);s.position.copy(c).add(off);scene.add(s);
-    nebClouds.push({s,base:.07+core*.1+R()*.04,rs:(R()-.5)*.02,ph:R()*6,dark:false});
+    nebClouds.push({s,base:.05+core*.06+R()*.025,rs:(R()-.5)*.02,ph:R()*6,dark:false});
   }
   for(let i=0;i<4;i++){
     const off=new V3(gauss()*55,gauss()*18,gauss()*40).applyQuaternion(tilt);
@@ -1791,16 +1791,17 @@ const skyNeb=(()=>{
         const img=cloudTexs[(ci+s+pass)%3].image,jx=(R()-.5)*len*.4,jy=(R()-.5)*wid*.7;
         blob(img,ramp[s]);
         const al=(last?.18:.75-f*.2)*st*(pass?.7:1);
+        /* pick the wisp once, then draw the very same wisp on both sides of the seam so the sky closes without a cut */
+        const rr=rot+(R()-.5)*.25,lw=len*W*sz*(.9+R()*.5),lh=wid*H*sz*(1.6+R()*.8);
         for(const wrap of [-1,0,1]){
-          x.save();x.globalAlpha=al;x.translate((u+jx+wrap)*W,(v+jy)*H);x.rotate(rot+(R()-.5)*.25);
-          const lw=len*W*sz*(.9+R()*.5),lh=wid*H*sz*(1.6+R()*.8);x.drawImage(tint,-lw/2,-lh/2,lw,lh);x.restore()}
+          x.save();x.globalAlpha=al;x.translate((u+jx+wrap)*W,(v+jy)*H);x.rotate(rr);x.drawImage(tint,-lw/2,-lh/2,lw,lh);x.restore()}
       }
     }
   });
   x.globalCompositeOperation='source-over';
-  const tex=new THREE.CanvasTexture(c);
+  const tex=new THREE.CanvasTexture(c);tex.wrapS=THREE.RepeatWrapping;
   const m=new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,transparent:true,opacity:1,blending:THREE.AdditiveBlending});
-  m.toneMapped=false;m.color.setScalar(1.15);
+  m.toneMapped=false;m.color.setScalar(.9);
   const mesh=new THREE.Mesh(new THREE.SphereGeometry(2600,48,24),m);mesh.renderOrder=-10;mesh.frustumCulled=false;mesh.rotation.y=.8;scene.add(mesh);
   return mesh;
 })();
@@ -1815,7 +1816,7 @@ function updateNebulae(dt){
     const q=nebClouds[i];
     if(nebLite&&i%2){q.s.visible=false;continue}
     q.s.material.rotation+=q.rs*dt;
-    const d=camera.position.distanceTo(q.s.position),near=Math.min(1,Math.max(0,(d-18)/40)),far=Math.min(1,Math.max(.35,(520-d)/260));
+    const d=camera.position.distanceTo(q.s.position),near=Math.min(1,Math.max(0,(d-q.s.scale.x*.35)/(q.s.scale.x*.6))),far=Math.min(1,Math.max(.35,(520-d)/260));
     q.s.material.opacity=q.base*near*far*(q.dark?1:(.85+.15*Math.sin(clock*.3+q.ph)));
   }
 }
@@ -4928,7 +4929,7 @@ function setupFX(){
   if(!THREE.EffectComposer||!THREE.RenderPass||!THREE.UnrealBloomPass)return;
   try{
     composer=new THREE.EffectComposer(renderer);renderPass=new THREE.RenderPass(scene,camera);composer.addPass(renderPass);
-    bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.8,.7,.74);
+    bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.68,.7,.78);
     bloomPass.bloomTintColors=[new V3(1,.95,.9),new V3(1,.72,.55),new V3(1,.5,.32),new V3(.45,.8,.78),new V3(.3,.72,.7)];   /* ember near, teal far */
     bloomPass.compositeMaterial.uniforms.bloomTintColors.value=bloomPass.bloomTintColors;
     composer.addPass(bloomPass);
