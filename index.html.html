@@ -851,7 +851,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ================= storage ================= */
 const KEY='lagra:v2';
 /* prototype builds: each new build starts again from creating your planet, so every change is seen from the very first step */
-const BUILD='2026-12-28l';
+const BUILD='2026-12-28m';
 /* a new version keeps everyone's planet; lagraspace.com/#reset starts over from the launch (for testing) */
 function load(){try{
   if(location.hash==='#reset'){localStorage.removeItem(KEY);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return {build:BUILD}}
@@ -3315,8 +3315,11 @@ let sheetKind=null,sheetPlanet=null;
 /* the small record under the wordmark: date and time in Korea, and what we are doing */
 (()=>{const el=document.getElementById('markMeta');if(!el)return;const p=n=>String(n).padStart(2,'0');
   const tick=()=>{const d=new Date(Date.now()+9*3600e3),st=mode==='surface'?'ON SURFACE':sheetKind?'IN ORBIT':travelling?'APPROACHING':cruising?'CRUISING':'DRIFTING';
-    el.textContent=p(d.getUTCDate())+'.'+p(d.getUTCMonth()+1)+'.'+d.getUTCFullYear()+' · '+p(d.getUTCHours())+':'+p(d.getUTCMinutes())+'\n'+st};
-  tick();setInterval(tick,5000)})();
+    /* who else is out here, in a few words (from the live count) */
+    const ce=document.getElementById('crew'),ct=ce&&ce.textContent||'',n=(ct.match(/(\d+)명의/)||[])[1];
+    const vb=mode==='surface'?'머무는 중':'항해 중',who=!ct?'':n&&+n>1?n+'명이 함께 '+vb:'혼자 '+vb;
+    el.textContent=p(d.getUTCDate())+'.'+p(d.getUTCMonth()+1)+'.'+d.getUTCFullYear()+' · '+p(d.getUTCHours())+':'+p(d.getUTCMinutes())+'\n'+st+(who?' · '+who:'')};
+  tick();setInterval(tick,3000)})();
 const cam={focus:new V3(),tFocus:new V3(),dist:14,tDist:14,yaw:0,pitch:.16,tYaw:0,tPitch:.16,autoAim:false};
 let vo=0,voT=0,dragging=false;
 const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
