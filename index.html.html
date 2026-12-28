@@ -494,7 +494,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ================= storage ================= */
 const KEY='lagra:v2';
 /* prototype builds: each new build starts again from creating your planet, so every change is seen from the very first step */
-const BUILD='2026-12-25o';
+const BUILD='2026-12-28a';
 /* a new version keeps everyone's planet; lagraspace.com/#reset starts over from the launch (for testing) */
 function load(){try{
   if(location.hash==='#reset'){localStorage.removeItem(KEY);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return {build:BUILD}}
@@ -1518,7 +1518,7 @@ function updateShip(dt){
       const ang=shipDir.angleTo(_v);
       if(ang>1e-4){
         _v2.crossVectors(shipDir,_v);
-        if(_v2.lengthSq()>1e-10){_v2.normalize();const st=Math.min(ang,.6*dt);_q.setFromAxisAngle(_v2,st);shipDir.applyQuaternion(_q).normalize();turn=(st/dt)*Math.sign(_v2.y)}
+        if(_v2.lengthSq()>1e-10){_v2.normalize();const st=Math.min(ang,.6*dt);_q.setFromAxisAngle(_v2,st);shipDir.applyQuaternion(_q).normalize();turn=dt>0?(st/dt)*Math.sign(_v2.y):0}   /* the very first frame has dt=0 */
       }
       cruiseT+=dt;
       if(dist<cruiseTarget.r*1.5||(shipDir.dot(_v)<0&&dist<cruiseTarget.r*9)||cruiseT>30)pickNextTarget();
@@ -3695,7 +3695,10 @@ function makeRadio(ctx,dest){
   let bank=null,hornOn=false;
   const ftom=f=>69+12*Math.log2(f/440);
   function smp(bus,key,midi,t,dur,vel,att,rel,sus){
-    const list=bank.man[key];if(!list)return;
+    const list=bank.man[key];if(!list||!(dur>0)||!isFinite(t))return;
+    /* a note far above or below what the instrument recorded is played an octave (or more) nearer */
+    let lo=1e9,hi=-1e9;for(const e of list){if(e[0]<lo)lo=e[0];if(e[0]>hi)hi=e[0]}
+    while(midi>hi+5)midi-=12;while(midi<lo-7)midi+=12;
     let best=list[0];for(const e of list)if(Math.abs(e[0]-midi)<Math.abs(best[0]-midi))best=e;
     const rate=Math.pow(2,(midi-best[0])/12),off=Math.max(0,best[1]-.02),blen=best[2],real=blen/rate;
     vel*=3.6;
@@ -3710,9 +3713,9 @@ function makeRadio(ctx,dest){
       const stop=Math.min(when+rl,stopAt);if(fout&&stop-fout>when)sg.gain.setValueAtTime(1,stop-fout);if(fout)sg.gain.linearRampToValueAtTime(0,stop);
       src.start(when,off+.02+from);src.stop(stop+.01)};
     if(!sus||stopAt-t<=real-.05){seg(t,0,blen,0,sus?0:0);return}
-    const lf=Math.min(1,blen*.3),tail=.45,xf=.5,body=blen-lf-tail;
-    seg(t,0,blen-tail,0,xf);let when=t+(blen-tail)/rate-xf;
-    while(when<stopAt){seg(when,lf,body,xf,xf);when+=body/rate-xf}
+    const lf=Math.min(1,blen*.3),tail=Math.min(.45,blen*.15),body=Math.max(.2,blen-lf-tail),xf=Math.min(.5,body/rate*.35);
+    seg(t,0,blen-tail,0,xf);let when=t+Math.max(.1,(blen-tail)/rate-xf),n=0;
+    while(when<stopAt&&n++<200){seg(when,lf,body,xf,xf);when+=Math.max(.1,body/rate-xf)}   /* always moves forward */
   }
   /* ---- the band: synthesized drums, electric bass, guitar, organ, horn section, retro leads ---- */
   const shaper=k=>{const w=ctx.createWaveShaper(),c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(x*k)/Math.tanh(k)}w.curve=c;return w};
@@ -3826,6 +3829,7 @@ function makeRadio(ctx,dest){
   function scheduleUntil(P,until){
     const S=P.song.S,C=P.song;
     while(P.bar<C.bars.length&&P.t0+P.bar*C.bpb*C.beat<until){
+      try{
       const b=P.bar,info=C.bars[b],t=P.t0+b*C.bpb*C.beat,bl=C.bpb*C.beat,R=musRng(C.seed+b*7919),inBar=o=>o<C.bpb-.01;
       const d=C.chordAt(b),cb=S.cb||1,first=b%cb===0,sec=info.sec,tr=info.tr||0,mt=m=>mtof(m+tr);
       const fade=S.groove?(sec==='intro'?Math.min(1,.55+info.i*.15):sec==='outro'?Math.max(.35,1-info.i*.15):1):sec==='outro'?Math.max(.15,1-info.i/info.len):sec==='intro'?Math.min(1,.45+info.i*.18):1;
@@ -3861,7 +3865,8 @@ function makeRadio(ctx,dest){
           V.lead(pb,S.lead,mt(m),t+o*C.beat+R()*.01,dur*C.beat*.95,(.75+.2*R())*(sec==='B'?1.05:1));
         });
       }
-      P.bar++;
+      }catch(e){if(!P.warned){P.warned=1;console.warn('music: skipped a bar',P.bar,e&&e.message)}}
+      P.bar++;   /* even if that bar failed, the song moves on */
     }
     return P.bar>=C.bars.length;
   }
@@ -3935,7 +3940,7 @@ setInterval(()=>{
   if(!soundOn||!actx||!radioP||!radio||musicPaused)return;
   const want=(mode==='surface'&&surfaceOf)?'p:'+surfaceOf.id:CRUISE_SONGS[cruiseIdx].id;
   if(want!==radioP.key){musicSync();return}
-  const done=radio.scheduleUntil(radioP,actx.currentTime+1.6);
+  let done=false;try{done=radio.scheduleUntil(radioP,actx.currentTime+1.6)}catch(e){done=true}   /* a broken song never stalls the player */
   if(done&&actx.currentTime>radioP.end-2.5){
     if(radioP.planet)musicStart(wantedMusic(),2.5);          /* a planet's piece starts over */
     else nextCruiseSong(1);                                  /* the playlist moves on */
