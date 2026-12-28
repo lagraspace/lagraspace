@@ -559,6 +559,8 @@ body:has(#discover:not([hidden])) .cockpit .pill-gold,body:has(#eventCard:not([h
 .launch{background:#0B0E10!important;font-family:var(--sans)}
 .l-meta,.l-fmeta{position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 22px);margin:0;padding-top:14px;font-family:var(--mono);font-size:10px;line-height:1.6;letter-spacing:.08em;color:#D7D1C8;transition:opacity .8s}
 .l-meta{left:24px}.l-fmeta{right:24px;text-align:right;opacity:0}
+/* decoration never takes a tap (the 발사 and 건너뛰기 buttons sit under these) */
+.l-meta,.l-fmeta,.l-exrow,.l-ftitle,.l-call,.l-arc,.mark-meta,.sv-meta,.wh-meta{pointer-events:none}
 .l-meta::before,.l-fmeta::before{content:"";position:absolute;top:0;width:120px;height:1px;background:rgba(242,238,232,.42)}
 .l-meta::before{left:0}.l-fmeta::before{right:0}
 .flying .l-fmeta{opacity:1}
@@ -851,7 +853,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* ================= storage ================= */
 const KEY='lagra:v2';
 /* prototype builds: each new build starts again from creating your planet, so every change is seen from the very first step */
-const BUILD='2026-12-28m';
+const BUILD='2026-12-28n';
 /* a new version keeps everyone's planet; lagraspace.com/#reset starts over from the launch (for testing) */
 function load(){try{
   if(location.hash==='#reset'){localStorage.removeItem(KEY);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return {build:BUILD}}
